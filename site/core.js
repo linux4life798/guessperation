@@ -7,25 +7,32 @@ export const PRESETS = Object.freeze({
 
 export function normalizeSettings(value) {
   const v = value && typeof value === 'object' ? value : {};
-  const flag = (key, fallback) => typeof v[key] === 'boolean' ? v[key] : fallback;
+  const flag = (key, fallback) => (typeof v[key] === 'boolean' ? v[key] : fallback);
   return {
     category: typeof v.category === 'string' && v.category.length < 40 ? v.category : 'general',
     pace: typeof v.pace === 'string' && Object.hasOwn(PRESETS, v.pace) ? v.pace : 'classic',
-    sound: flag('sound', true), haptics: flag('haptics', true),
-    showCountdown: flag('showCountdown', false), keepAwake: flag('keepAwake', true),
+    sound: flag('sound', true),
+    haptics: flag('haptics', true),
+    showCountdown: flag('showCountdown', false),
+    keepAwake: flag('keepAwake', true),
     scoring: flag('scoring', true),
-    teamNames: [0, 1].map(i => typeof v.teamNames?.[i] === 'string' && v.teamNames[i].trim()
-      ? v.teamNames[i].trim().slice(0, 20) : `Team ${i + 1}`),
+    teamNames: [0, 1].map((i) =>
+      typeof v.teamNames?.[i] === 'string' && v.teamNames[i].trim()
+        ? v.teamNames[i].trim().slice(0, 20)
+        : `Team ${i + 1}`
+    ),
   };
 }
 
 export function normalizeScores(value) {
-  return [0, 1].map(i => Number.isSafeInteger(value?.[i]) ? Math.max(0, Math.min(999, value[i])) : 0);
+  return [0, 1].map((i) =>
+    Number.isSafeInteger(value?.[i]) ? Math.max(0, Math.min(999, value[i])) : 0
+  );
 }
 
 export function cleanWords(input) {
   const seen = new Set();
-  return (Array.isArray(input) ? input : []).flatMap(value => {
+  return (Array.isArray(input) ? input : []).flatMap((value) => {
     if (typeof value !== 'string') return [];
     const word = value.trim().replace(/\s+/g, ' ');
     const key = word.toLocaleLowerCase('en');
@@ -37,8 +44,12 @@ export function cleanWords(input) {
 
 export function wordsFor(bank, category = 'general') {
   const categories = Array.isArray(bank?.categories) ? bank.categories : [];
-  const selected = categories.find(item => item.id === category);
-  return cleanWords(category !== 'general' && selected ? selected.words : categories.flatMap(item => item.words || []));
+  const selected = categories.find((item) => item.id === category);
+  return cleanWords(
+    category !== 'general' && selected
+      ? selected.words
+      : categories.flatMap((item) => item.words || [])
+  );
 }
 
 export function durationFor(pace, random = Math.random) {
@@ -54,10 +65,14 @@ export class WordBag {
     this.remaining = [];
     this.last = null;
     // Match the exact source list, not merely its length, before restoring.
-    if (saved && JSON.stringify(saved.source) === JSON.stringify(this.words)
-        && Array.isArray(saved.remaining) && new Set(saved.remaining).size === saved.remaining.length
-        && saved.remaining.every(word => this.words.includes(word))
-        && (saved.last === null || this.words.includes(saved.last))) {
+    if (
+      saved &&
+      JSON.stringify(saved.source) === JSON.stringify(this.words) &&
+      Array.isArray(saved.remaining) &&
+      new Set(saved.remaining).size === saved.remaining.length &&
+      saved.remaining.every((word) => this.words.includes(word)) &&
+      (saved.last === null || this.words.includes(saved.last))
+    ) {
       this.remaining = [...saved.remaining];
       this.last = saved.last;
     }
@@ -77,11 +92,16 @@ export class WordBag {
     this.last = this.remaining.pop();
     return this.last;
   }
-  snapshot() { return { source: [...this.words], remaining: [...this.remaining], last: this.last }; }
+  snapshot() {
+    return { source: [...this.words], remaining: [...this.remaining], last: this.last };
+  }
 }
 
 export class RoundClock {
-  constructor(now = Date.now) { this.now = now; this.stop(); }
+  constructor(now = Date.now) {
+    this.now = now;
+    this.stop();
+  }
   start(duration) {
     if (!Number.isFinite(duration) || duration <= 0) throw new Error('Invalid round duration');
     this.duration = duration;
@@ -107,6 +127,9 @@ export class RoundClock {
     this.state = 'running';
   }
   stop() {
-    this.state = 'idle'; this.deadline = 0; this.duration = 0; this.savedRemaining = 0;
+    this.state = 'idle';
+    this.deadline = 0;
+    this.duration = 0;
+    this.savedRemaining = 0;
   }
 }
