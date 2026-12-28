@@ -6,32 +6,23 @@
     <meta name="theme-color" content="#19251f" />
     <meta
       name="description"
-      content="Big words. Quick clues. One surprise buzzer. A beautifully simple pass-the-phone party game."
+      content="Guessperation is a pass-the-phone party game. The faster it ticks, the worse the clues get."
     />
+    <meta name="apple-mobile-web-app-title" content="Guessperation" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./styles.css" />
-    <title>Pass It — words against the clock</title>
+    <title>Guessperation — a pass-the-phone party game</title>
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
-        <a href="./" class="brand" aria-label="Pass It home">
-          <svg viewBox="0 0 40 40" aria-hidden="true">
-            <rect x="1" y="1" width="38" height="38" rx="13" fill="currentColor" />
-            <path
-              d="M10 16h19m-6-6 6 6-6 6M30 25H11m6-6-6 6 6 6"
-              fill="none"
-              stroke="#19251f"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <span>pass it<span class="brand-dot">.</span></span>
+        <a href="./" class="brand" aria-label="Guessperation home">
+          <img src="./icon.svg" width="38" height="38" alt="" />
+          <span><span class="guess">Guess</span>peration</span>
         </a>
         <div class="header-actions">
           <button
@@ -68,42 +59,30 @@
       <main>
         <section id="home-screen" class="screen home-screen" aria-labelledby="home-heading">
           <div class="intro">
-            <p class="eyebrow">
-              <span class="live-dot"></span>
-              ONE PHONE. EVERYONE IN.
-            </p>
             <h1 id="home-heading">
-              Good words.
-              <br />
-              <span>Bad timing.</span>
+              The faster it ticks,
+              <span>the worse the clues get.</span>
             </h1>
-            <p class="intro-copy">
-              Give the clue. Get the word.
+            <p>
+              You give clues. They guess.
               <br />
-              Pass it before the buzzer.
+              Pass the phone before it buzzes.
             </p>
           </div>
-          <div class="sample-stage" aria-hidden="true">
-            <div class="sample-card sample-back">Butterfly</div>
-            <div class="sample-card sample-front">
-              <span class="tiny-label">YOUR WORD IS</span>
-              <strong>Disco Ball</strong>
-              <span class="sample-foot">
-                A little pressure. A lot of laughs.
-                <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
-              </span>
-            </div>
-            <span class="timer-sticker">
-              <svg viewBox="0 0 24 24">
-                <circle cx="12" cy="13" r="8" />
-                <path d="M12 9v5l3 2M9 2h6m-3 0v3" />
+          <div class="sample-stage" role="group" aria-label="Example clue">
+            <div class="sample-card">
+              <span class="tiny-label">You see</span>
+              <strong>Waffle</strong>
+              <svg class="waffle" viewBox="0 0 90 90" aria-hidden="true">
+                <circle cx="45" cy="45" r="38" />
+                <path d="M20 20h50M13 33h64M11 46h68M14 59h62M22 72h46" />
+                <path d="M20 20v50M33 13v64M46 11v68M59 14v62M72 22v46" />
               </svg>
-              <span>
-                tick,
-                <br />
-                tick…
-              </span>
-            </span>
+            </div>
+            <div class="sample-clue">
+              <span class="tiny-label">You say</span>
+              <strong>“A pancake with abs!”</strong>
+            </div>
           </div>
           <div class="start-area">
             <div class="deck-meta">
@@ -114,7 +93,7 @@
               <span id="deck-count">Loading words…</span>
             </div>
             <button id="start-round" class="button primary" type="button" disabled>
-              <span>Let’s play</span>
+              <span>Play</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
             </button>
             <p id="pace-summary" class="microcopy">Surprise timer · 45–90 seconds</p>
@@ -187,7 +166,7 @@
             </span>
           </button>
           <div class="play-bottom">
-            <p>Got it? Pass it. Stuck? Tap to skip.</p>
+            <p>Guessed it? Pass the phone. Stuck? Tap to skip.</p>
             <button type="button" id="pause-round" class="button secondary compact">
               <span aria-hidden="true">Ⅱ</span>
               Pause
@@ -260,7 +239,7 @@
               Next round
               <span aria-hidden="true">→</span>
             </button>
-            <button type="button" id="back-home" class="text-button">Back to the hangout</button>
+            <button type="button" id="back-home" class="text-button">Back home</button>
           </div>
         </section>
       </main>
@@ -271,7 +250,7 @@
         <div class="dialog-heading">
           <div>
             <p class="eyebrow">MAKE IT YOURS</p>
-            <h2 id="settings-heading">A few little things.</h2>
+            <h2 id="settings-heading">Settings</h2>
           </div>
           <button type="button" class="icon-button close-dialog" aria-label="Close settings">
             ×
@@ -390,7 +369,7 @@
       <div class="dialog-heading">
         <div>
           <p class="eyebrow">YOUR PEOPLE. YOUR RULES.</p>
-          <h2 id="help-heading">Keep it moving.</h2>
+          <h2 id="help-heading">How to play</h2>
         </div>
         <button type="button" class="icon-button close-dialog" aria-label="Close help">×</button>
       </div>
@@ -408,10 +387,10 @@
         <li>
           <span>02</span>
           <div>
-            <strong>Get it. Pass it.</strong>
+            <strong>Got it? Pass the phone.</strong>
             <p>
-              Tap the card for a new word, then pass the phone to the other team. Stuck? Skip with
-              the same tap. No penalty.
+              When they guess it, tap for a new word and pass the phone. Stuck? Tap to skip.
+              No penalty.
             </p>
           </div>
         </li>
@@ -434,7 +413,7 @@
         Keep this page open while playing; switching apps or locking the phone can silence the
         buzzer. Check your media volume, too.
       </p>
-      <button type="button" class="button primary close-dialog">Got it. Let’s play.</button>
+      <button type="button" class="button primary close-dialog">Got it</button>
       <p class="microcopy">
         Works offline after “Ready for offline play” appears.
         <br />
@@ -443,7 +422,7 @@
     </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <noscript>
-      <div class="noscript">Pass It needs JavaScript to run the game. Enable it, then reload.</div>
+      <div class="noscript">Guessperation needs JavaScript to run the game. Enable it, then reload.</div>
     </noscript>
     <script type="module" src="./app.js"></script>
   </body>

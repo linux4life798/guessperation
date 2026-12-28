@@ -1,4 +1,4 @@
-# Pass It Word Bank
+# Guessperation Word Bank
 
 `site/words.json` contains **1,732 distinct display prompts across 10 optional categories**. It is a static, UTF-8 JSON asset with no runtime dependency, API key, tracking, or network-sourced content.
 

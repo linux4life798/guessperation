@@ -1,7 +1,7 @@
 {
-  "name": "Pass It — words against the clock",
-  "short_name": "Pass It",
-  "description": "One phone, big words, a surprise buzzer. Your people, your rules.",
+  "name": "Guessperation",
+  "short_name": "Guessperation",
+  "description": "The faster it ticks, the worse the clues get. A pass-the-phone party game where a waffle becomes “a pancake with abs.”",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

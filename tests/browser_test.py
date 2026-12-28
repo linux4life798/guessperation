@@ -69,6 +69,31 @@ with sync_playwright() as p:
         assert manifest['manifest']['scope'] == args.url
         assert manifest['manifest']['startUrl'] == args.url
         passed('Home-screen manifest identity, start URL and scope match this installation')
+        expect(page).to_have_title(re.compile(r'^Guessperation\b'))
+        expect(page.locator('.brand')).to_have_accessible_name('Guessperation home')
+        expect(page.locator('#home-heading')).to_have_text('The faster it ticks, the worse the clues get.')
+        assert manifest['manifest']['name'] == 'Guessperation'
+        expect(page.locator('.sample-stage')).to_contain_text('Waffle')
+        expect(page.locator('.intro p')).to_contain_text(re.compile(r'guess', re.I))
+        passed('Title, wordmark, tagline and install name agree')
+
+        # Measure the actual name and CTA, not just a min-width or viewport tag.
+        for width, height in [(320,568), (360,640), (393,851), (568,320), (844,390), (1280,800)]:
+            page.set_viewport_size({'width':width,'height':height})
+            fits(page, f'home {width}x{height}')
+            layout = page.evaluate('''() => {
+              const box = selector => document.querySelector(selector).getBoundingClientRect();
+              const heading = document.querySelector('#home-heading');
+              const lh = parseFloat(getComputedStyle(heading).lineHeight);
+              return {gap:box('.header-actions').left - box('.brand').right,
+                lines:Math.round(heading.offsetHeight / lh), bottom:box('#start-round').bottom};
+            }''')
+            assert layout['gap'] >= 4, (width,layout)
+            assert page.locator('.sample-clue').is_visible(), f'Missing example at {width}×{height}'
+            assert layout['lines'] == 2 and layout['bottom'] <= height, (width,layout)
+            page.screenshot(path=str(out / f'home-{width}x{height}.png'))
+        page.set_viewport_size({'width':393,'height':851})
+        passed('Headline, controls and Play fit across six home layouts')
         fits(page, 'mobile home')
         page.screenshot(path=str(out / 'mobile-home.png'), full_page=True)
 

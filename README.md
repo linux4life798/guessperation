@@ -1,10 +1,14 @@
-# Pass It
+# Guessperation
 
-A word-first, pass-the-phone party game. Static HTML, CSS and JavaScript, with no build step, backend, accounts, external fonts, analytics or runtime dependencies.
+**The faster it ticks, the worse the clues get.**
+
+You see **Waffle**. You say **“A pancake with abs!”** Your friends guess it. You pass the phone before it buzzes.
+
+Guessperation is a pass-the-phone party game built with HTML, CSS and JavaScript. No build step, backend, accounts, ads, analytics or runtime dependencies.
 
 ## Play
 
-1. Open the site and tap **Let’s play**. General is selected by default.
+1. Open the site and tap **Play**. General is selected by default.
 2. Explain the big word. Tap anywhere on the card for another word—whether it was guessed or you simply want to skip. Pass the phone however your group likes.
 3. A random timer ends the round. Award a point to either team or just start the next round. The game does not assign sides, enforce clue rules, or impose player counts.
 
@@ -33,7 +37,7 @@ The first successful online load pre-caches the full app and all words. Wait for
 - Keep the page visible and media volume audible. Browsers/phones can suspend sound or execution when backgrounded or locked; a website cannot guarantee a background alarm.
 - The timer uses an absolute deadline, not the number of callbacks. On return from a suspended tab, an expired round ends immediately rather than silently granting more time.
 - Wake lock, vibration and audio enhancements fail gracefully if unavailable. Use the sound button to mute/unmute; starting/resuming is a user gesture that unlocks browser audio.
-- No network requests are needed during play. Scores and deck progress never leave the browser; they are not shared across devices.
+- Scores, settings and the remaining words stay in this browser. When upgrading from the original game on the same origin, Guessperation reads the old saves without deleting them. Installations on the same origin share saves, even at different paths; each path has its own offline cache.
 - No exact-match word detection, speech recording, team-turn enforcement, automatic score assignment, or player-count setup.
 
 ## Extend the word bank
@@ -42,7 +46,7 @@ Edit `site/words.json`: each category has a stable `id`, display `name`, and an 
 
 ## Tests
 
-Node 20+ is only needed to run the dependency-free logic/content tests:
+Run the logic, content, branding and offline-cache tests with Node 20+ (no npm install needed):
 
 ```sh
 npm test
@@ -56,7 +60,7 @@ python3 -m venv .venv
 .venv/bin/python tests/browser_test.py --url http://127.0.0.1:8765/ --output evidence
 ```
 
-The test uses Chrome or Chromium on your PATH, or a Playwright-installed Chromium. Pass `--chrome /path/to/browser` to select an executable. It runs in a temporary profile. Keep test output outside `site/`.
+Keep the local server running while you test. The test uses Chrome or Chromium on your PATH, or a Playwright-installed Chromium. Pass `--chrome /path/to/browser` to select an executable. It runs in a temporary profile. Keep test output outside `site/`.
 
 Tests cover shuffled decks, storage normalization, deadline/pause behavior, tap-to-skip, timer expiry, manual scoring/undo, settings persistence, category switching, mobile portrait/landscape layouts, error recovery, keyboard input and an offline reload. Browser tests use controlled time in an isolated browser profile, not production-only test hooks. Evidence screenshots and a JSON result are written to the chosen output directory.
 
@@ -70,4 +74,4 @@ Tests cover shuffled decks, storage normalization, deadline/pause behavior, tap-
 - `site/sw.js`, `manifest.webmanifest`, icons: offline cache and home-screen metadata.
 - `tests/`: repeatable logic, content and browser verification.
 
-The word list is original curated content, not a copy of any commercial game’s deck. “Pass It” is a working project name; no brand/trademark clearance is claimed.
+The word list is original curated content, not a copy of any commercial game’s deck.

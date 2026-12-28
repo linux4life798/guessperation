@@ -1,4 +1,4 @@
-/* Pass It: ink, warm paper, electric citron. No web fonts or CDN assets. */
+/* Guessperation: ink, warm paper, electric citron. No web fonts or CDN assets. */
 :root {
   color-scheme: dark;
   --ink: #19251f;
@@ -97,22 +97,21 @@ p {
 }
 .brand {
   display: flex;
-  gap: 10px;
+  gap: 9px;
   align-items: center;
   text-decoration: none;
   font-weight: 830;
-  font-size: 27px;
-  letter-spacing: -1.6px;
+  font-size: clamp(16px, 5.7vw, 27px);
+  letter-spacing: -0.035em;
   line-height: 1;
 }
-.brand > svg {
-  width: 38px;
-  height: 38px;
+.brand .guess {
   color: var(--lime);
-  stroke: none;
 }
-.brand-dot {
-  color: var(--lime);
+.brand img {
+  width: clamp(28px, 9.5vw, 40px);
+  height: auto;
+  border-radius: 32%;
 }
 .header-actions {
   display: flex;
@@ -171,113 +170,105 @@ p {
   background: var(--lime);
 }
 
+.intro,
+.sample-stage {
+  container-type: inline-size;
+}
 .intro {
-  padding-top: 22px;
+  padding-top: clamp(10px, 2.5vh, 26px);
 }
 .intro h1 {
-  font-size: clamp(42px, 11.8vw, 61px);
-  line-height: 1.06;
-  letter-spacing: -3px;
-  font-weight: 780;
-  margin-top: 18px;
+  font-size: 8.8cqw;
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+  font-weight: 800;
 }
 .intro h1 > span {
+  display: block;
   color: var(--lime);
 }
-.intro-copy {
-  font-size: 16px;
-  line-height: 1.6;
-  margin-top: 20px;
+.intro p {
+  font-size: clamp(13px, 4cqw, 17px);
+  line-height: 1.5;
+  margin-top: 14px;
   color: var(--muted);
 }
 .sample-stage {
-  height: 200px;
-  position: relative;
-  margin: 31px 7px 12px;
-  isolation: isolate;
+  color: var(--ink);
+  margin: 32px 5px 25px;
   user-select: none;
-  pointer-events: none;
+}
+.sample-stage .tiny-label {
+  display: block;
+  text-transform: uppercase;
+  margin-bottom: 4px;
 }
 .sample-card {
-  position: absolute;
-  inset: 12px 0 11px;
+  position: relative;
+  width: 91%;
+  background: var(--paper);
   border-radius: 18px;
-  padding: 23px;
+  padding: 6cqw 7cqw 12cqw;
+  transform: rotate(-3deg);
   box-shadow: 0 8px 22px #070e091f;
 }
-.sample-back {
-  background: #57624b;
-  transform: rotate(-7deg);
-  z-index: -1;
-  color: transparent;
-}
-.sample-front {
-  background: var(--paper);
-  color: var(--ink);
-  transform: rotate(3deg);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.sample-front > .tiny-label {
-  color: #65705f;
-  font-size: 9px;
-}
-.sample-front > strong {
-  font-size: 43px;
-  line-height: 1.1;
-  letter-spacing: -1.8px;
-  font-weight: 780;
-}
-.sample-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 9px;
-  color: #5c6855;
-  letter-spacing: 0.2px;
-}
-.sample-foot svg {
-  width: 22px;
-  height: 22px;
-  color: var(--ink);
-}
-.timer-sticker {
-  position: absolute;
-  right: 7px;
-  top: -27px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  transform: rotate(11deg);
-  background: var(--coral);
-  color: var(--ink);
-  border-radius: 50%;
-  width: 86px;
-  height: 86px;
-  justify-content: center;
+.sample-card strong {
+  font-size: 14cqw;
+  line-height: 1;
+  letter-spacing: -0.055em;
   font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.5px;
-  font-size: 15px;
 }
-.timer-sticker svg {
-  width: 26px;
-  height: 26px;
-  stroke-width: 2;
+.waffle {
+  position: absolute;
+  width: 23cqw;
+  right: 6cqw;
+  top: 5cqw;
+  transform: rotate(16deg);
+  stroke: #715333;
+  fill: #ffd78b;
+  stroke-width: 3.5;
 }
-
-.start-area {
-  margin-top: 21px;
+.waffle path {
+  fill: none;
+}
+.sample-clue {
+  position: relative;
+  width: fit-content;
+  margin: -6cqw 0 0 auto;
+  padding: 4cqw 6cqw;
+  background: var(--coral);
+  border-radius: 20px;
+  box-shadow: 0 8px 22px #070e0926;
+  transform: rotate(3deg);
+}
+.sample-clue::after {
+  content: '';
+  position: absolute;
+  left: 11%;
+  bottom: -12px;
+  width: 24px;
+  height: 15px;
+  background: var(--coral);
+  clip-path: polygon(20% 0, 0 100%, 100% 0);
+}
+.sample-clue strong {
+  display: block;
+  font-size: 6.5cqw;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  font-weight: 780;
 }
 .deck-meta {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 40px;
+  gap: 8px;
   color: var(--muted);
-  font-size: 11px;
-  margin-bottom: 10px;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+#deck-count {
+  text-align: right;
 }
 .text-button {
   background: none;
@@ -1025,22 +1016,6 @@ body:has(dialog[open]) {
   .topbar {
     height: 90px;
   }
-  .intro {
-    padding-top: 25px;
-  }
-  .intro h1 {
-    font-size: 63px;
-  }
-  .sample-stage {
-    height: 215px;
-    margin-top: 37px;
-  }
-  .sample-front > strong {
-    font-size: 49px;
-  }
-  .sample-foot {
-    font-size: 11px;
-  }
   .scoreboard {
     margin-top: 30px;
   }
@@ -1073,34 +1048,15 @@ body:has(dialog[open]) {
   .topbar {
     height: 82px;
   }
-  .intro {
-    padding-top: 13px;
-  }
-  .intro h1 {
-    letter-spacing: -2.1px;
-  }
-  .intro-copy {
-    font-size: 14px;
-    margin-top: 15px;
-  }
   .sample-stage {
-    height: 173px;
-    margin-top: 32px;
-    margin-bottom: 3px;
+    margin-top: 23px;
+    margin-bottom: 18px;
   }
-  .sample-card {
-    padding: 20px;
+  .brand {
+    gap: 6px;
   }
-  .sample-front > strong {
-    font-size: 36px;
-  }
-  .sample-foot {
-    font-size: 8px;
-  }
-  .timer-sticker {
-    width: 74px;
-    height: 74px;
-    font-size: 13px;
+  .header-actions {
+    gap: 6px;
   }
   .play-screen {
     height: calc(100svh - 82px - env(safe-area-inset-bottom));
@@ -1125,6 +1081,44 @@ body:has(dialog[open]) {
   .score-adjustments {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+/* Keep the example beside the controls on a phone turned sideways. */
+@media (min-width: 550px) and (max-height: 660px) {
+  body[data-state='idle'] .app-shell {
+    max-width: 840px;
+    padding-top: 0;
+  }
+  body[data-state='idle'] .topbar {
+    height: 64px;
+  }
+  .home-screen {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 4vw;
+  }
+  .intro {
+    padding-top: 5px;
+  }
+  .intro p {
+    margin: 8px 0 0;
+  }
+  .sample-stage {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    margin: 0 4px 10px;
+  }
+  .scoreboard,
+  .home-footer {
+    grid-column: 1 / -1;
+  }
+  .deck-meta {
+    font-size: 11px;
+    margin-bottom: 2px;
+  }
+  #pace-summary {
+    margin-top: 7px;
   }
 }
 
