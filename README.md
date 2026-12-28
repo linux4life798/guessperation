@@ -8,7 +8,7 @@ Guessperation is a pass-the-phone party game built with HTML, CSS and JavaScript
 
 ## Play
 
-1. Open the site and tap **Play**. General is selected by default.
+1. [Open Guessperation](https://linux4life798.github.io/guessperation/) and tap **Play**. General is selected by default.
 2. Explain the big word. Tap anywhere on the card for another word—whether it was guessed or you simply want to skip. Pass the phone however your group likes.
 3. A random timer ends the round. Award a point to either team or just start the next round. The game does not assign sides, enforce clue rules, or impose player counts.
 
@@ -27,6 +27,8 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory site
 Open `http://127.0.0.1:8765/`. Do not open `index.html` as a `file://` URL: the word bank is fetched locally over HTTP.
 
 ## Deploy
+
+GitHub Actions runs `npm test` on pushes and pull requests to `main`. Only a passing run on `main` publishes `site/` to GitHub Pages. The workflow also redirects the original `/guessperation/site/` link to the game. To republish, run **Test and publish Guessperation** from the Actions tab on `main`.
 
 Upload **the contents of `site/`** to any static HTTPS host, at the root or a subdirectory. All asset URLs, manifest paths, and service-worker scope are relative. The manifest intentionally omits `id`, allowing each installation’s `start_url` to identify it rather than colliding at the host root. Share the canonical directory URL **with its trailing slash**. Some mounted file servers redirect an explicit `index.html` request outside the app, so offline caching uses the directory URL instead. Only `site/` is needed in production. Source tests and evidence are not web assets.
 
