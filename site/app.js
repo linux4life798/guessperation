@@ -282,6 +282,7 @@ function resumeRound() {
   if (clock.state !== 'paused') return;
   sounds.unlock();
   clock.resume();
+  lastTap = performance.now();
   nextTickAt = Date.now() + 400;
   showScreen('play', 'word-card');
   acquireWakeLock();

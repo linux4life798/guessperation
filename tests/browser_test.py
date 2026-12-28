@@ -104,8 +104,15 @@ with sync_playwright() as p:
         expect(page.locator('#word-card')).to_be_hidden()
         page.clock.fast_forward(180000)
         expect(page.locator('#pause-screen')).to_be_visible()
-        page.locator('#resume-round').tap()
-        expect(page.locator('#word-text')).to_have_text(paused_word)
+        # The second tap on Keep going lands on the newly visible word card.
+        resume = page.locator('#resume-round').bounding_box()
+        x = resume['x'] + resume['width'] / 2
+        y = resume['y'] + resume['height'] / 2
+        page.touchscreen.tap(x, y)
+        assert page.evaluate('([x,y]) => !!document.elementFromPoint(x,y).closest("#word-card")', [x,y])
+        page.touchscreen.tap(x, y)
+        assert page.locator('#word-text').inner_text() == paused_word, 'Resume skipped a word'
+        passed('A second tap at the resume button location does not skip a word')
         page.clock.fast_forward(500)
         expect(page.locator('#play-screen')).to_be_visible()
         passed('Pause freezes deadline and hides but preserves prompt')
