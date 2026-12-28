@@ -71,6 +71,9 @@ with sync_playwright() as p:
         passed('Home-screen manifest identity, start URL and scope match this installation')
         expect(page).to_have_title(re.compile(r'^Guessperation\b'))
         expect(page.locator('.brand')).to_have_accessible_name('Guessperation home')
+        sound = page.locator('#sound-toggle')
+        assert sound.get_attribute('aria-label') == 'Sound', 'Sound control should describe its state'
+        expect(sound).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('#home-heading')).to_have_text('The faster it ticks, the worse the clues get.')
         assert manifest['manifest']['name'] == 'Guessperation'
         expect(page.locator('.sample-stage')).to_contain_text('Waffle')
@@ -100,6 +103,7 @@ with sync_playwright() as p:
         page.locator('#start-round').tap()
         expect(page.locator('#play-screen')).to_be_visible()
         expect(page.locator('#timer-text')).to_have_text('Clock’s ticking')
+        expect(page.locator('.play-bottom p')).to_contain_text('Tap, then pass')
         expect(page.locator('#open-settings')).to_be_hidden()
         first = page.locator('#word-text').inner_text()
         seen = {first}
@@ -225,7 +229,8 @@ with sync_playwright() as p:
         page.reload()
         expect(page.locator('#start-round')).to_be_enabled()
         expect(page.locator('#home-scores')).to_be_hidden()
-        expect(page.locator('#sound-toggle')).to_have_attribute('aria-pressed','false')
+        expect(sound).to_have_accessible_name('Sound')
+        expect(sound).to_have_attribute('aria-pressed', 'false')
         expect(page.locator('#pace-summary')).to_have_text('Surprise timer · 30–60 seconds')
         page.locator('#start-round').tap()
         expect(page.locator('#timer-text')).to_have_text(re.compile(r'\d+ sec left'))

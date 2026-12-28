@@ -106,7 +106,6 @@ function syncSound() {
   const button = $('sound-toggle');
   button.classList.toggle('is-muted', !settings.sound);
   button.setAttribute('aria-pressed', String(settings.sound));
-  button.setAttribute('aria-label', settings.sound ? 'Mute sound' : 'Turn sound on');
   button.title = settings.sound ? 'Sound on' : 'Sound off';
 }
 

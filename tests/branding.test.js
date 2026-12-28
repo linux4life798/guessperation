@@ -23,6 +23,8 @@ test('home and install copy share the tagline and a real example', () => {
   const text = home.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.ok(text.includes(tagline), 'home tagline');
   assert.ok(manifest.description.includes(tagline), 'installed description');
+  assert.equal(pkg.description, manifest.description);
+  assert.equal(html.match(/name="description"\s+content="([^"]+)"/)[1], manifest.description);
   assert.ok(read('README.md').includes(tagline), 'README tagline');
   const bank = JSON.parse(read('site/words.json'));
   assert.ok(bank.categories.some((c) => c.words.includes('Waffle')));
