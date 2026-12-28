@@ -7,26 +7,16 @@ import {
   durationFor,
   wordsFor,
 } from './core.js';
+import { Sounds } from './sound.js';
+import { readStored, saveStored } from './storage.js';
 
 const $ = (id) => document.getElementById(id);
-const STORAGE = 'pass-it.v1';
 let storageWarningShown = false;
-function readStored(key, fallback = null) {
-  try {
-    return JSON.parse(localStorage.getItem(`${STORAGE}.${key}`)) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
 
-function saveStored(key, value) {
-  try {
-    localStorage.setItem(`${STORAGE}.${key}`, JSON.stringify(value));
-  } catch {
-    if (!storageWarningShown) {
-      storageWarningShown = true;
-      toast('Playing is fine, but this browser couldn’t save your progress.');
-    }
+function save(key, value) {
+  if (!saveStored(key, value) && !storageWarningShown) {
+    storageWarningShown = true;
+    toast('Playing is fine, but this browser couldn’t save your progress.');
   }
 }
 
@@ -48,6 +38,7 @@ let wakeLock = null;
 let wakeRequest = false;
 let toastTimeout;
 const clock = new RoundClock();
+const sounds = new Sounds(() => settings.sound);
 
 function toast(message) {
   clearTimeout(toastTimeout);
@@ -58,71 +49,6 @@ function toast(message) {
   }, 3200);
 }
 
-class Sounds {
-  constructor() {
-    this.context = null;
-    this.nodes = new Set();
-  }
-  unlock() {
-    if (!settings.sound) return;
-    try {
-      const Audio = window.AudioContext || window.webkitAudioContext;
-      if (!Audio) return;
-      this.context ||= new Audio();
-      if (this.context.state !== 'running') this.context.resume().catch(() => {});
-    } catch {
-      /* Audio is an enhancement, never a requirement to play. */
-    }
-  }
-  tone(frequency, duration, volume = 0.06, delay = 0, type = 'sine') {
-    if (!settings.sound || !this.context || this.context.state !== 'running') return;
-    try {
-      const context = this.context;
-      const start = context.currentTime + delay;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(volume, start + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.onended = () => {
-        oscillator.disconnect();
-        gain.disconnect();
-        this.nodes.delete(oscillator);
-      };
-      this.nodes.add(oscillator);
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.02);
-    } catch {
-      /* Browsers may interrupt an audio context on backgrounding. */
-    }
-  }
-  tick(urgent) {
-    this.tone(urgent ? 1040 : 820, 0.045, urgent ? 0.085 : 0.055);
-  }
-  next() {
-    this.tone(640, 0.05, 0.045);
-  }
-  buzzer() {
-    this.stop();
-    for (let i = 0; i < 3; i++) {
-      this.tone(150, 0.25, 0.16, i * 0.32, 'sawtooth');
-      this.tone(210, 0.25, 0.08, i * 0.32, 'triangle');
-    }
-  }
-  stop() {
-    for (const node of this.nodes) {
-      try {
-        node.stop();
-      } catch {}
-    }
-    this.nodes.clear();
-  }
-}
-
-const sounds = new Sounds();
 function vibrate(pattern) {
   if (settings.haptics && navigator.vibrate) {
     try {
@@ -252,7 +178,12 @@ function drawWord() {
   $('word-card').classList.remove('bump');
   void $('word-card').offsetWidth;
   $('word-card').classList.add('bump');
-  saveStored(`deck.${settings.category}`, bag.snapshot());
+  save(`deck.${settings.category}`, bag.snapshot());
+}
+
+// Share a single tempo between the pulsing dot and audible tick.
+function tickInterval(remaining) {
+  return remaining <= 10000 ? 260 : remaining <= 25000 ? 500 : 900;
 }
 
 function renderTimer() {
@@ -260,8 +191,8 @@ function renderTimer() {
   $('timer-text').textContent = settings.showCountdown
     ? `${Math.ceil(remaining / 1000)} sec left`
     : 'Clock’s ticking';
-  const beat = remaining <= 10000 ? 0.26 : remaining <= 25000 ? 0.5 : 0.9;
-  $('timer-status').style.setProperty('--beat', `${beat}s`);
+  const beat = tickInterval(remaining);
+  $('timer-status').style.setProperty('--beat', `${beat}ms`);
 }
 
 function stopLoop() {
@@ -280,7 +211,7 @@ function update() {
   if (now >= nextTickAt) {
     const remaining = clock.remaining();
     if (!document.hidden) sounds.tick(remaining <= 10000);
-    nextTickAt = now + (remaining <= 10000 ? 260 : remaining <= 25000 ? 500 : 900);
+    nextTickAt = now + tickInterval(remaining);
   }
 }
 
@@ -385,7 +316,7 @@ function adjustHomeScore(team, change) {
   if (screen !== 'home') return;
   homeUndo = [...scores];
   scores[team] = Math.max(0, Math.min(999, scores[team] + change));
-  saveStored('scores', scores);
+  save('scores', scores);
   renderScores();
 }
 
@@ -417,7 +348,7 @@ $('sound-toggle').addEventListener('click', () => {
     sounds.unlock();
     sounds.tone(650, 0.08);
   } else sounds.stop();
-  saveStored('settings', settings);
+  save('settings', settings);
   syncSound();
 });
 $('open-settings').addEventListener('click', openSettings);
@@ -456,7 +387,7 @@ $('settings-form').addEventListener('submit', (event) => {
   if (bank && previousCategory !== settings.category) rebuildBag();
   if (!settings.sound) sounds.stop();
   else sounds.unlock();
-  saveStored('settings', settings);
+  save('settings', settings);
   renderHome();
   $('settings-dialog').close();
 });
@@ -471,14 +402,14 @@ $('undo-home').addEventListener('click', () => {
   if (!homeUndo) return;
   scores = homeUndo;
   homeUndo = null;
-  saveStored('scores', scores);
+  save('scores', scores);
   renderScores();
 });
 $('reset-scores').addEventListener('click', () => {
   if (window.confirm('Reset both scores to zero?')) {
     homeUndo = [...scores];
     scores = [0, 0];
-    saveStored('scores', scores);
+    save('scores', scores);
     renderScores();
     toast('Fresh scoreboard.');
   }
@@ -489,7 +420,7 @@ document.querySelectorAll('[data-award]').forEach((button) =>
     awardTeam = Number(button.dataset.award);
     awardBefore = [...scores];
     scores[awardTeam] = Math.min(999, scores[awardTeam] + 1);
-    saveStored('scores', scores);
+    save('scores', scores);
     renderScores();
     vibrate(25);
   })
@@ -499,7 +430,7 @@ $('undo-award').addEventListener('click', () => {
   scores = awardBefore;
   awardTeam = null;
   awardBefore = null;
-  saveStored('scores', scores);
+  save('scores', scores);
   renderScores();
 });
 document.addEventListener('keydown', (event) => {

@@ -64,7 +64,8 @@ Tests cover shuffled decks, storage normalization, deadline/pause behavior, tap-
 
 - `site/index.html`, `styles.css`: mobile-first interface and accessible dialogs.
 - `site/core.js`: pure shuffle, settings and timer logic.
-- `site/app.js`: interaction, local persistence, audio and progressive enhancements.
+- `site/app.js`: screen transitions, round controls and optional scoring.
+- `site/storage.js`, `site/sound.js`: browser saves and synthesized sound effects.
 - `site/words.json`: the complete curated bank, available offline.
 - `site/sw.js`, `manifest.webmanifest`, icons: offline cache and home-screen metadata.
 - `tests/`: repeatable logic, content and browser verification.

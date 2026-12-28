@@ -1,6 +1,7 @@
 // Scope all caches and requests to this installation, even on a shared host.
-const PREFIX = `pass-it:${self.registration.scope}:`;
-const CACHE = `${PREFIX}v6`;
+const PREFIX = `guessperation:${self.registration.scope}:`;
+const OLD_PREFIX = `pass-it:${self.registration.scope}:`;
+const CACHE = `${PREFIX}v1`;
 // Cache the canonical directory URL. Some mounted static servers redirect
 // explicit index.html requests outside the app's subdirectory.
 const ASSETS = [
@@ -8,6 +9,8 @@ const ASSETS = [
   './styles.css',
   './core.js',
   './app.js',
+  './sound.js',
+  './storage.js',
   './words.json',
   './manifest.webmanifest',
   './icon.svg',
@@ -15,7 +18,9 @@ const ASSETS = [
   './icon-512.png',
 ];
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
+  // A new release must not pin an older response from the HTTP cache.
+  const fresh = ASSETS.map((path) => new Request(path, { cache: 'reload' }));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(fresh)));
   // Do not force a new worker over a running game. Updates apply next visit.
 });
 self.addEventListener('activate', (event) => {
@@ -24,7 +29,7 @@ self.addEventListener('activate', (event) => {
       const names = await caches.keys();
       await Promise.all(
         names
-          .filter((name) => name.startsWith(PREFIX) && name !== CACHE)
+          .filter((name) => name !== CACHE && (name.startsWith(PREFIX) || name.startsWith(OLD_PREFIX)))
           .map((name) => caches.delete(name))
       );
       await self.clients.claim();

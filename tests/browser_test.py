@@ -92,9 +92,9 @@ with sync_playwright() as p:
 
         # A synchronous double-click must consume just one prompt.
         page.clock.fast_forward(250)
-        before = page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.deck.general')).remaining.length")
+        before = page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.general')).remaining.length")
         page.locator('#word-card').evaluate('(e) => { e.click(); e.click(); }')
-        after = page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.deck.general')).remaining.length")
+        after = page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.general')).remaining.length")
         assert before - after == 1
         passed('Accidental double-tap advances only once')
 
@@ -157,12 +157,12 @@ with sync_playwright() as p:
         page.locator('#award-one').tap()
         expect(page.locator('#award-one')).to_be_disabled()
         expect(page.locator('#award-two')).to_be_disabled()
-        assert page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.scores'))") == [1,0]
+        assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [1,0]
         page.locator('#award-one').evaluate('(e) => e.click()')
-        assert page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.scores'))") == [1,0]
+        assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [1,0]
         page.locator('#undo-award').tap()
         page.locator('#award-two').tap()
-        assert page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.scores'))") == [0,1]
+        assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [0,1]
         passed('Optional point award is single-use and can be undone/reassigned')
 
         page.locator('#next-round').tap()
@@ -171,7 +171,7 @@ with sync_playwright() as p:
         expect(page.locator('#pause-screen')).to_be_visible()
         page.locator('#end-round').tap()
         expect(page.locator('#home-screen')).to_be_visible()
-        assert page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.scores'))") == [0,1]
+        assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [0,1]
         passed('Next round keeps the deck; keyboard pause and abandonment add no points')
 
         page.locator('[data-home-score="0"]').tap()
@@ -228,7 +228,7 @@ with sync_playwright() as p:
         page.once('dialog', lambda dialog: dialog.accept())
         page.locator('#reset-scores').tap()
         page.locator('#settings-form button[type="submit"]').tap()
-        assert page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.scores'))") == [0,0]
+        assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [0,0]
         passed('Accessible modal Escape and confirmed score reset')
 
         context.set_offline(True)
@@ -250,10 +250,36 @@ with sync_playwright() as p:
         passed('No uncaught JavaScript errors or third-party requests', request_count=len(requests))
         context.close()
 
+        # Start with a same-origin installation of the old game. Reuse an actual deck snapshot.
+        legacy = browser.new_context(service_workers='block')
+        old_page = legacy.new_page()
+        old_page.goto(args.url)
+        old_page.evaluate("""async () => {
+          const bank = await (await fetch('./words.json')).json();
+          const words = bank.categories.find(c => c.id === 'food').words;
+          const deck = {source: words, remaining: ['Waffle', 'Almond'], last: null};
+          localStorage.setItem('pass-it.v1.settings', JSON.stringify({category:'food',sound:false}));
+          localStorage.setItem('pass-it.v1.scores', '[2,3]');
+          localStorage.setItem('pass-it.v1.deck.food', JSON.stringify(deck));
+        }""")
+        old_page.reload()
+        expect(old_page.locator('#deck-name')).to_have_text('Food & Drink')
+        expect(old_page.locator('[data-score="0"]')).to_have_text('2')
+        old_page.locator('[data-home-score="0"]').click()
+        old_page.reload()
+        expect(old_page.locator('[data-score="0"]')).to_have_text('3')
+        old_page.locator('#start-round').click()
+        expect(old_page.locator('#word-text')).to_have_text('Almond')
+        assert old_page.evaluate("localStorage.getItem('pass-it.v1.scores')") == '[2,3]'
+        assert old_page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [3,3]
+        assert old_page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.food')).remaining") == ['Waffle']
+        legacy.close()
+        passed('Settings, scores and remaining words carry forward without mutating old data')
+
         # A clean context isolates failure tests from the successful offline cache.
         recovery = browser.new_context(service_workers='block')
         rpage = recovery.new_page()
-        rpage.add_init_script("localStorage.setItem('pass-it.v1.settings', JSON.stringify({category:'food'}))")
+        rpage.add_init_script("localStorage.setItem('guessperation.v1.settings', JSON.stringify({category:'food'}))")
         rpage.route('**/words.json', lambda route: route.abort())
         rpage.goto(args.url)
         expect(rpage.locator('#load-error')).to_be_visible()
@@ -283,7 +309,7 @@ with sync_playwright() as p:
         no_storage.close()
 
         corrupted = browser.new_context(service_workers='block')
-        corrupted.add_init_script('''localStorage.setItem('pass-it.v1.settings', JSON.stringify({pace:{toString:null},category:'missing',teamNames:[{},false]}));''')
+        corrupted.add_init_script('''localStorage.setItem('guessperation.v1.settings', JSON.stringify({pace:{toString:null},category:'missing',teamNames:[{},false]}));''')
         cpage = corrupted.new_page()
         cerrors = []
         cpage.on('pageerror', lambda error: cerrors.append(str(error)))

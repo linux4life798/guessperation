@@ -5,7 +5,7 @@
   "type": "module",
   "description": "A small, offline-ready, static word-passing party game.",
   "scripts": {
-    "test": "node --test tests/core.test.js tests/content.test.js",
+    "test": "node --test",
     "test:core": "node --test tests/core.test.js",
     "serve": "python3 -m http.server 8765 --bind 127.0.0.1 --directory site"
   },
