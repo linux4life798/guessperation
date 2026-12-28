@@ -1,6 +1,6 @@
 // Scope all caches and requests to this installation, even on a shared host.
 const PREFIX = `pass-it:${self.registration.scope}:`;
-const CACHE = `${PREFIX}v5`;
+const CACHE = `${PREFIX}v6`;
 // Cache the canonical directory URL. Some mounted static servers redirect
 // explicit index.html requests outside the app's subdirectory.
 const ASSETS = [

@@ -50,6 +50,7 @@
           </button>
           <button
             id="open-settings"
+            disabled
             class="icon-button"
             type="button"
             aria-label="Open settings"
@@ -106,7 +107,7 @@
           </div>
           <div class="start-area">
             <div class="deck-meta">
-              <button type="button" id="deck-button" class="text-button">
+              <button type="button" id="deck-button" class="text-button" disabled>
                 <span id="deck-name">General</span>
                 <span class="chevron">⌄</span>
               </button>
@@ -228,7 +229,7 @@
               <span>!</span>
             </div>
             <p class="eyebrow">THAT’S TIME</p>
-            <h1 id="end-heading">Caught you!</h1>
+            <h1 id="end-heading" tabindex="-1">Caught you!</h1>
             <p class="muted">Still holding the phone?</p>
           </div>
           <div class="last-word">

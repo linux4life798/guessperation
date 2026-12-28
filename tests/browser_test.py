@@ -143,6 +143,15 @@ with sync_playwright() as p:
         expect(page.locator('#last-word-text')).to_have_text(last)
         buzzer_events = page.evaluate("window.__audioEvents.filter(e=>e.type==='sawtooth').length")
         assert buzzer_events == 3, buzzer_events
+        assert page.locator('#end-heading').evaluate('e => e === document.activeElement')
+        # A second tap on the old card can land on the newly visible controls.
+        page.locator('#award-one').tap()
+        page.locator('#next-round').tap()
+        page.locator('#back-home').tap()
+        assert page.locator('#end-screen').is_visible(), 'Late tap left the result screen'
+        assert page.locator('#award-one').is_enabled(), 'Late tap awarded a point'
+        page.clock.fast_forward(900)
+        passed('Buzzer blocks stray taps and focuses the result before scoring')
         page.screenshot(path=str(out / 'mobile-buzzer.png'), full_page=True)
         passed('Deadline expires after suspended-time jump and generates one three-pulse buzzer')
         page.locator('#award-one').tap()
@@ -167,6 +176,7 @@ with sync_playwright() as p:
 
         page.locator('[data-home-score="0"]').tap()
         expect(page.locator('[data-score="0"]')).to_have_text('1')
+        expect(page.locator('[data-home-score="0"]')).to_have_accessible_name(re.compile(r'Team 1.*1 point'))
         page.locator('#undo-home').tap()
         expect(page.locator('[data-score="0"]')).to_have_text('0')
         passed('Home scoreboard supports manual increments and undo')
@@ -190,6 +200,9 @@ with sync_playwright() as p:
         page.clock.fast_forward(65000)
         expect(page.locator('#end-screen')).to_be_visible()
         expect(page.locator('#award-panel')).to_be_hidden()
+        page.locator('#next-round').tap()
+        assert page.locator('#end-screen').is_visible(), 'Late tap started another round'
+        page.clock.fast_forward(900)
         assert page.evaluate('window.__audioEvents.length') == 0
         passed('Names/settings persist; countdown and mute work; scores are optional')
 
@@ -219,6 +232,7 @@ with sync_playwright() as p:
         passed('Accessible modal Escape and confirmed score reset')
 
         context.set_offline(True)
+        assert page.evaluate("fetch('./not-cached-' + Date.now(), {cache:'no-store'}).then(() => false, () => true)"), 'Network still reachable'
         page.reload()
         expect(page.locator('#start-round')).to_be_enabled()
         page.goto(args.url + 'index.html')
@@ -239,13 +253,22 @@ with sync_playwright() as p:
         # A clean context isolates failure tests from the successful offline cache.
         recovery = browser.new_context(service_workers='block')
         rpage = recovery.new_page()
+        rpage.add_init_script("localStorage.setItem('pass-it.v1.settings', JSON.stringify({category:'food'}))")
         rpage.route('**/words.json', lambda route: route.abort())
         rpage.goto(args.url)
         expect(rpage.locator('#load-error')).to_be_visible()
         expect(rpage.locator('#start-round')).to_be_disabled()
+        assert rpage.locator('#open-settings').is_disabled()
+        assert rpage.locator('#deck-button').is_disabled()
         rpage.unroute('**/words.json')
         rpage.locator('#retry-load').click()
         expect(rpage.locator('#start-round')).to_be_enabled()
+        rpage.locator('#open-settings').click()
+        expect(rpage.locator('#category-select')).to_have_value('food')
+        rpage.locator('#setting-countdown').check()
+        rpage.locator('#settings-form button[type="submit"]').click()
+        expect(rpage.locator('#deck-name')).to_have_text('Food & Drink')
+        passed('A late catalog does not overwrite the saved category')
         passed('Failed bank load shows useful error and retry recovers')
         recovery.close()
 

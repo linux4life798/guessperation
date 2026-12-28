@@ -42,6 +42,7 @@ let homeUndo = null;
 let screen = 'home';
 let loop = null;
 let lastTap = -Infinity;
+let ignoreEndTapsUntil = 0;
 let nextTickAt = 0;
 let wakeLock = null;
 let wakeRequest = false;
@@ -195,10 +196,9 @@ function renderScores() {
     el.textContent = scores[Number(el.dataset.score)];
   });
   document.querySelectorAll('[data-home-score]').forEach((el) => {
-    el.setAttribute(
-      'aria-label',
-      `Add one point to ${settings.teamNames[Number(el.dataset.homeScore)]}`
-    );
+    const team = Number(el.dataset.homeScore);
+    const unit = scores[team] === 1 ? 'point' : 'points';
+    el.setAttribute('aria-label', `${settings.teamNames[team]}, ${scores[team]} ${unit}. Add one point.`);
   });
   document.querySelectorAll('[data-award]').forEach((el) => {
     const team = Number(el.dataset.award);
@@ -327,7 +327,8 @@ function finishRound() {
   releaseWakeLock();
   $('last-word-text').textContent = currentWord;
   renderScores();
-  showScreen('end', 'next-round');
+  ignoreEndTapsUntil = performance.now() + 800;
+  showScreen('end', 'end-heading');
   sounds.buzzer();
   vibrate([200, 90, 200, 90, 450]);
 }
@@ -387,6 +388,16 @@ function adjustHomeScore(team, change) {
   saveStored('scores', scores);
   renderScores();
 }
+
+// A late tap on the old card can hit a new button at the same coordinates.
+// Leave keyboard and assistive activations (detail === 0) available immediately.
+$('end-screen').addEventListener(
+  'click',
+  (event) => {
+    if (event.detail > 0 && performance.now() < ignoreEndTapsUntil) event.stopPropagation();
+  },
+  { capture: true }
+);
 
 $('start-round').addEventListener('click', startRound);
 $('next-round').addEventListener('click', startRound);
@@ -555,6 +566,8 @@ async function loadBank() {
     rebuildBag();
     renderHome();
     $('start-round').disabled = false;
+    $('open-settings').disabled = false;
+    $('deck-button').disabled = false;
     prepareOffline();
   } catch {
     $('load-error').hidden = false;
