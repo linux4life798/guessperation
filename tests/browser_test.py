@@ -1,0 +1,285 @@
+"""Real-browser verification; isolated profile, no production test hooks."""
+import argparse
+import json
+import re
+import shutil
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright, expect
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--url', default='http://127.0.0.1:8765/')
+parser.add_argument('--output', default='evidence')
+parser.add_argument('--chrome', default=shutil.which('google-chrome') or shutil.which('chromium'),
+                    help='Browser executable (default: Chrome, Chromium, or Playwright’s browser)')
+args = parser.parse_args()
+out = Path(args.output).resolve()
+if out.is_relative_to(Path(__file__).resolve().parents[1] / 'site'):
+    parser.error('Keep test output outside the deployable site directory')
+out.mkdir(parents=True, exist_ok=True)
+checks = []
+errors = []
+requests = []
+
+def passed(name, **details):
+    checks.append({'check': name, 'passed': True, **details})
+    print(f'PASS {name}', flush=True)
+
+def fits(page, name):
+    result = page.evaluate('''() => ({ width: innerWidth, height: innerHeight,
+      pageWidth: document.documentElement.scrollWidth,
+      card: (() => { const e = document.getElementById('word-card'); const r = e.getBoundingClientRect();
+        return {visible: !e.closest('[hidden]'), x:r.x, y:r.y, right:r.right, bottom:r.bottom}; })() })''')
+    assert result['pageWidth'] <= result['width'], (name, result)
+    if result['card']['visible']:
+        card = result['card']
+        assert card['x'] >= 0 and card['right'] <= result['width'] + 1, (name, result)
+        assert card['y'] >= 0 and card['bottom'] <= result['height'] + 1, (name, result)
+    return result
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=args.chrome, headless=True)
+    context = browser.new_context(viewport={'width': 393, 'height': 851}, device_scale_factor=1, is_mobile=True, has_touch=True, reduced_motion='reduce')
+    context.add_init_script('''(() => {
+      window.__audioEvents = [];
+      const original = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function(...args) {
+        window.__audioEvents.push({type:this.type, frequency:this.frequency.value});
+        return original.apply(this,args);
+      };
+    })()''')
+    page = context.new_page()
+    page.clock.install()
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('request', lambda request: requests.append(request.url))
+    page.set_default_timeout(12000)
+    try:
+        response = page.goto(args.url)
+        assert response.status == 200
+        expect(page.locator('#start-round')).to_be_enabled()
+        expect(page.locator('#deck-name')).to_have_text('General')
+        count = int(re.sub(r'[^0-9]', '', page.locator('#deck-count').inner_text()))
+        assert count >= 1200, count
+        expect(page.locator('#offline-status')).to_have_text('Ready for offline play')
+        page.wait_for_function('navigator.serviceWorker.controller !== null')
+        passed('Default General deck and offline precache', words=count)
+        manifest = context.new_cdp_session(page).send('Page.getAppManifest')
+        assert not manifest['errors'], manifest['errors']
+        assert manifest['manifest']['id'] == args.url, manifest['manifest']
+        assert manifest['manifest']['scope'] == args.url
+        assert manifest['manifest']['startUrl'] == args.url
+        passed('Home-screen manifest identity, start URL and scope match this installation')
+        fits(page, 'mobile home')
+        page.screenshot(path=str(out / 'mobile-home.png'), full_page=True)
+
+        page.locator('#start-round').tap()
+        expect(page.locator('#play-screen')).to_be_visible()
+        expect(page.locator('#timer-text')).to_have_text('Clock’s ticking')
+        expect(page.locator('#open-settings')).to_be_hidden()
+        first = page.locator('#word-text').inner_text()
+        seen = {first}
+        for _ in range(20):
+            page.clock.fast_forward(250)
+            page.locator('#word-card').tap()
+            word = page.locator('#word-text').inner_text()
+            assert word not in seen, word
+            seen.add(word)
+        fits(page, 'mobile gameplay')
+        page.screenshot(path=str(out / 'mobile-playing.png'))
+        passed('Large touch card skips freely without repeating', unique_words=len(seen))
+        assert page.evaluate('window.__audioEvents.length') > 0
+        passed('Real Web Audio oscillators start after user interaction')
+
+        # A synchronous double-click must consume just one prompt.
+        page.clock.fast_forward(250)
+        before = page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.deck.general')).remaining.length")
+        page.locator('#word-card').evaluate('(e) => { e.click(); e.click(); }')
+        after = page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.deck.general')).remaining.length")
+        assert before - after == 1
+        passed('Accidental double-tap advances only once')
+
+        paused_word = page.locator('#word-text').inner_text()
+        page.locator('#pause-round').tap()
+        expect(page.locator('#pause-screen')).to_be_visible()
+        expect(page.locator('#word-card')).to_be_hidden()
+        page.clock.fast_forward(180000)
+        expect(page.locator('#pause-screen')).to_be_visible()
+        page.locator('#resume-round').tap()
+        expect(page.locator('#word-text')).to_have_text(paused_word)
+        page.clock.fast_forward(500)
+        expect(page.locator('#play-screen')).to_be_visible()
+        passed('Pause freezes deadline and hides but preserves prompt')
+
+        viewport_results = []
+        for width, height in [(320,568),(360,640),(393,851),(844,390),(1280,800)]:
+            page.set_viewport_size({'width':width,'height':height})
+            viewport_results.append(fits(page, f'{width}x{height}'))
+            if width in [320,844]:
+                page.screenshot(path=str(out / f'playing-{width}x{height}.png'))
+        passed('Gameplay fits five portrait/landscape/desktop viewports', layouts=viewport_results)
+        # Exercise the longest *real* bank prompts at the narrowest viewport.
+        page.set_viewport_size({'width':320,'height':568})
+        overflow = page.evaluate('''async () => {
+          const bank = await (await fetch('./words.json')).json();
+          const words = bank.categories.flatMap(c=>c.words).sort((a,b)=>b.length-a.length).slice(0,100);
+          const text = document.getElementById('word-text'); const original = text.textContent;
+          const originalLong = text.classList.contains('long'); const card = document.getElementById('word-card');
+          const issues=[];
+          for(const word of words){text.textContent=word;text.classList.toggle('long',word.length>18);
+            const r=text.getBoundingClientRect(), c=card.getBoundingClientRect();
+            const hint=card.querySelector('.word-tap-hint').getBoundingClientRect();
+            const label=card.querySelector('.tiny-label').getBoundingClientRect();
+            if(r.right>c.right-10 || r.left<c.left+10 || r.bottom>hint.top || r.top<label.bottom) issues.push(word);
+          }
+          text.textContent=original;text.classList.toggle('long',originalLong);return issues;
+        }''')
+        assert not overflow, overflow
+        passed('Longest 100 real prompts fit without colliding at 320px')
+        page.set_viewport_size({'width':393,'height':851})
+
+        last = page.locator('#word-text').inner_text()
+        page.clock.fast_forward(125000)
+        expect(page.locator('#end-screen')).to_be_visible()
+        expect(page.locator('#last-word-text')).to_have_text(last)
+        buzzer_events = page.evaluate("window.__audioEvents.filter(e=>e.type==='sawtooth').length")
+        assert buzzer_events == 3, buzzer_events
+        page.screenshot(path=str(out / 'mobile-buzzer.png'), full_page=True)
+        passed('Deadline expires after suspended-time jump and generates one three-pulse buzzer')
+        page.locator('#award-one').tap()
+        expect(page.locator('#award-one')).to_be_disabled()
+        expect(page.locator('#award-two')).to_be_disabled()
+        assert page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.scores'))") == [1,0]
+        page.locator('#award-one').evaluate('(e) => e.click()')
+        assert page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.scores'))") == [1,0]
+        page.locator('#undo-award').tap()
+        page.locator('#award-two').tap()
+        assert page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.scores'))") == [0,1]
+        passed('Optional point award is single-use and can be undone/reassigned')
+
+        page.locator('#next-round').tap()
+        assert page.locator('#word-text').inner_text() not in seen
+        page.keyboard.press('Escape')
+        expect(page.locator('#pause-screen')).to_be_visible()
+        page.locator('#end-round').tap()
+        expect(page.locator('#home-screen')).to_be_visible()
+        assert page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.scores'))") == [0,1]
+        passed('Next round keeps the deck; keyboard pause and abandonment add no points')
+
+        page.locator('[data-home-score="0"]').tap()
+        expect(page.locator('[data-score="0"]')).to_have_text('1')
+        page.locator('#undo-home').tap()
+        expect(page.locator('[data-score="0"]')).to_have_text('0')
+        passed('Home scoreboard supports manual increments and undo')
+
+        page.locator('#open-settings').tap()
+        page.locator('#team-one-name').fill('The Otters')
+        page.locator('#team-two-name').fill('The Badgers')
+        page.locator('input[name="pace"][value="quick"]').check()
+        page.locator('#setting-countdown').check()
+        page.locator('#setting-sound').uncheck()
+        page.locator('#setting-scoring').uncheck()
+        page.locator('#settings-dialog').screenshot(path=str(out / 'mobile-settings.png'))
+        page.locator('#settings-form button[type="submit"]').tap()
+        page.reload()
+        expect(page.locator('#start-round')).to_be_enabled()
+        expect(page.locator('#home-scores')).to_be_hidden()
+        expect(page.locator('#sound-toggle')).to_have_attribute('aria-pressed','false')
+        expect(page.locator('#pace-summary')).to_have_text('Surprise timer · 30–60 seconds')
+        page.locator('#start-round').tap()
+        expect(page.locator('#timer-text')).to_have_text(re.compile(r'\d+ sec left'))
+        page.clock.fast_forward(65000)
+        expect(page.locator('#end-screen')).to_be_visible()
+        expect(page.locator('#award-panel')).to_be_hidden()
+        assert page.evaluate('window.__audioEvents.length') == 0
+        passed('Names/settings persist; countdown and mute work; scores are optional')
+
+        page.locator('#back-home').tap()
+        page.locator('#deck-button').tap()
+        option = page.locator('#category-select option').nth(1).get_attribute('value')
+        page.locator('#category-select').select_option(option)
+        page.locator('#setting-scoring').check()
+        page.locator('#settings-form button[type="submit"]').tap()
+        category_words = page.evaluate('''async id => (await (await fetch('./words.json')).json()).categories.find(c=>c.id===id).words''', option)
+        page.locator('#start-round').tap()
+        assert page.locator('#word-text').inner_text() in category_words
+        passed('Optional categories restrict the deck without affecting default General')
+        page.locator('#pause-round').tap()
+        page.locator('#end-round').tap()
+
+        page.locator('#open-help').tap()
+        expect(page.locator('#help-dialog')).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(page.locator('#help-dialog')).to_be_hidden()
+        page.locator('#open-settings').tap()
+        page.locator('#reset-scores').scroll_into_view_if_needed()
+        page.once('dialog', lambda dialog: dialog.accept())
+        page.locator('#reset-scores').tap()
+        page.locator('#settings-form button[type="submit"]').tap()
+        assert page.evaluate("JSON.parse(localStorage.getItem('pass-it.v1.scores'))") == [0,0]
+        passed('Accessible modal Escape and confirmed score reset')
+
+        context.set_offline(True)
+        page.reload()
+        expect(page.locator('#start-round')).to_be_enabled()
+        page.goto(args.url + 'index.html')
+        expect(page.locator('#start-round')).to_be_enabled()
+        page.locator('#start-round').tap()
+        first_offline = page.locator('#word-text').inner_text()
+        page.clock.fast_forward(250)
+        page.locator('#word-card').tap()
+        assert page.locator('#word-text').inner_text() != first_offline
+        passed('Complete offline reload and gameplay from real service-worker cache')
+        context.set_offline(False)
+        assert not errors, errors
+        foreign = [url for url in requests if urlparse(url).netloc != urlparse(args.url).netloc]
+        assert not foreign, foreign
+        passed('No uncaught JavaScript errors or third-party requests', request_count=len(requests))
+        context.close()
+
+        # A clean context isolates failure tests from the successful offline cache.
+        recovery = browser.new_context(service_workers='block')
+        rpage = recovery.new_page()
+        rpage.route('**/words.json', lambda route: route.abort())
+        rpage.goto(args.url)
+        expect(rpage.locator('#load-error')).to_be_visible()
+        expect(rpage.locator('#start-round')).to_be_disabled()
+        rpage.unroute('**/words.json')
+        rpage.locator('#retry-load').click()
+        expect(rpage.locator('#start-round')).to_be_enabled()
+        passed('Failed bank load shows useful error and retry recovers')
+        recovery.close()
+
+        no_storage = browser.new_context(service_workers='block')
+        no_storage.add_init_script('''Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}});''')
+        npage = no_storage.new_page()
+        npage.goto(args.url)
+        expect(npage.locator('#start-round')).to_be_enabled()
+        npage.locator('#start-round').click()
+        expect(npage.locator('#play-screen')).to_be_visible()
+        passed('Blocked localStorage does not prevent gameplay')
+        no_storage.close()
+
+        corrupted = browser.new_context(service_workers='block')
+        corrupted.add_init_script('''localStorage.setItem('pass-it.v1.settings', JSON.stringify({pace:{toString:null},category:'missing',teamNames:[{},false]}));''')
+        cpage = corrupted.new_page()
+        cerrors = []
+        cpage.on('pageerror', lambda error: cerrors.append(str(error)))
+        cpage.goto(args.url)
+        expect(cpage.locator('#start-round')).to_be_enabled()
+        expect(cpage.locator('#deck-name')).to_have_text('General')
+        expect(cpage.locator('#pace-summary')).to_have_text('Surprise timer · 45–90 seconds')
+        cpage.locator('#start-round').click()
+        expect(cpage.locator('#play-screen')).to_be_visible()
+        assert not cerrors, cerrors
+        passed('Malformed saved setting objects recover safely to playable defaults')
+        corrupted.close()
+        result = {'status':'PASS', 'url':args.url, 'checks':checks, 'errors':errors, 'browser':browser.version}
+        (out/'browser-results.json').write_text(json.dumps(result,indent=2)+'\n')
+        print(f'PASS {len(checks)} browser checks; Chrome {browser.version}',flush=True)
+    except Exception as error:
+        (out/'browser-results.json').write_text(json.dumps({'status':'FAIL','url':args.url,'checks':checks,'errors':errors,'failure':str(error)},indent=2)+'\n')
+        try: page.screenshot(path=str(out/'failure.png'),full_page=True)
+        except Exception: pass
+        raise
+    finally:
+        browser.close()

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#19251f">
+  <meta name="description" content="Big words. Quick clues. One surprise buzzer. A beautifully simple pass-the-phone party game.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Pass It — words against the clock</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a href="./" class="brand" aria-label="Pass It home"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="13" fill="currentColor"/><path d="M10 16h19m-6-6 6 6-6 6M30 25H11m6-6-6 6 6 6" fill="none" stroke="#19251f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>pass it<span class="brand-dot">.</span></span></a>
+      <div class="header-actions">
+        <button id="sound-toggle" class="icon-button" type="button" aria-label="Mute sound" aria-pressed="true" title="Sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="sound-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="sound-slash" d="m16 9 6 6m0-6-6 6"/></svg></button>
+        <button id="open-settings" class="icon-button" type="button" aria-label="Open settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button>
+      </div>
+    </header>
+
+    <main>
+      <section id="home-screen" class="screen home-screen" aria-labelledby="home-heading">
+        <div class="intro">
+          <p class="eyebrow"><span class="live-dot"></span> ONE PHONE. EVERYONE IN.</p>
+          <h1 id="home-heading">Good words.<br><span>Bad timing.</span></h1>
+          <p class="intro-copy">Give the clue. Get the word.<br>Pass it before the buzzer.</p>
+        </div>
+        <div class="sample-stage" aria-hidden="true">
+          <div class="sample-card sample-back">Butterfly</div>
+          <div class="sample-card sample-front"><span class="tiny-label">YOUR WORD IS</span><strong>Disco Ball</strong><span class="sample-foot">A little pressure. A lot of laughs. <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></span></div>
+          <span class="timer-sticker"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v5l3 2M9 2h6m-3 0v3"/></svg><span>tick,<br>tick…</span></span>
+        </div>
+        <div class="start-area">
+          <div class="deck-meta"><button type="button" id="deck-button" class="text-button"><span id="deck-name">General</span><span class="chevron">⌄</span></button><span id="deck-count">Loading words…</span></div>
+          <button id="start-round" class="button primary" type="button" disabled><span>Let’s play</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+          <p id="pace-summary" class="microcopy">Surprise timer · 45–90 seconds</p>
+          <p id="load-error" class="error" role="alert" hidden>Couldn’t load the words. Check your connection and <button id="retry-load" class="text-button" type="button">try again</button>.</p>
+        </div>
+        <section class="scoreboard" id="home-scores" aria-label="Optional scorekeeping"><div class="section-label"><span>KEEP SCORE <span class="optional">IF YOU LIKE</span></span><button class="text-button small" id="undo-home" type="button" hidden>Undo</button></div><div class="score-grid">
+          <button type="button" class="score-card team-one" data-home-score="0" aria-label="Add one point to Team 1"><span class="team-dot"></span><span class="team-name" data-team-name="0">Team 1</span><strong data-score="0">0</strong><span class="plus">+</span></button>
+          <button type="button" class="score-card team-two" data-home-score="1" aria-label="Add one point to Team 2"><span class="team-dot"></span><span class="team-name" data-team-name="1">Team 2</span><strong data-score="1">0</strong><span class="plus">+</span></button>
+        </div></section>
+        <footer class="home-footer"><button type="button" id="open-help" class="text-button small">How to play <span aria-hidden="true">↗</span></button><span id="offline-status">No accounts. Just play.</span></footer>
+      </section>
+
+      <section id="play-screen" class="screen play-screen" aria-labelledby="word-text" hidden>
+        <div class="round-top"><span class="eyebrow" id="round-label">ROUND 1</span><span class="timer-pill" id="timer-status"><span class="live-dot"></span><span id="timer-text">Clock’s ticking</span></span></div>
+        <button id="word-card" class="word-card" type="button" aria-label="Next word"><span class="tiny-label" id="play-category">GENERAL</span><span id="word-text" class="word-text">Ready?</span><span class="word-tap-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13V5a2 2 0 0 1 4 0v7l2-2 5 3v5a3 3 0 0 1-3 3h-5l-7-8a2 2 0 0 1 3-2l1 2Z"/></svg> Tap anywhere here for the next word</span></button>
+        <div class="play-bottom"><p>Got it? Pass it. Stuck? Tap to skip.</p><button type="button" id="pause-round" class="button secondary compact"><span aria-hidden="true">Ⅱ</span> Pause</button></div>
+      </section>
+
+      <section id="pause-screen" class="screen pause-screen centered-screen" aria-labelledby="pause-heading" hidden>
+        <div class="pause-symbol" aria-hidden="true">Ⅱ</div><p class="eyebrow">NO RUSH. REALLY.</p><h1 id="pause-heading">Take a breather.</h1><p class="muted">The clock is paused.<br>Your word is right where you left it.</p><div class="action-stack"><button type="button" id="resume-round" class="button primary">Keep going <span aria-hidden="true">→</span></button><button type="button" id="end-round" class="button secondary">End this round</button></div>
+      </section>
+
+      <section id="end-screen" class="screen end-screen" aria-labelledby="end-heading" hidden>
+        <div class="end-intro"><div class="burst" aria-hidden="true"><svg viewBox="0 0 80 80"><path d="m40 2 7 14 15-8 0 17 17 2-10 14 10 13-17 3v17l-15-8-7 14-7-14-15 8V57L1 54l10-13L1 27l17-2V8l15 8Z"/></svg><span>!</span></div><p class="eyebrow">THAT’S TIME</p><h1 id="end-heading">Caught you!</h1><p class="muted">Still holding the phone?</p></div>
+        <div class="last-word"><span class="tiny-label">THE LAST WORD WAS</span><strong id="last-word-text"></strong></div>
+        <section id="award-panel" class="award-panel" aria-label="Award a point"><p id="award-prompt">Give a point to either team. Your call.</p><div class="score-grid"><button id="award-one" class="award-button team-one" type="button" data-award="0"><span data-team-name="0">Team 1</span><strong>+1</strong></button><button id="award-two" class="award-button team-two" type="button" data-award="1"><span data-team-name="1">Team 2</span><strong>+1</strong></button></div><div class="award-footer"><span id="end-scores"></span><button id="undo-award" class="text-button small" type="button" hidden>Undo point</button></div></section>
+        <div class="action-stack"><button type="button" id="next-round" class="button primary">Next round <span aria-hidden="true">→</span></button><button type="button" id="back-home" class="text-button">Back to the hangout</button></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-heading">
+    <form id="settings-form">
+      <div class="dialog-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h2 id="settings-heading">A few little things.</h2></div><button type="button" class="icon-button close-dialog" aria-label="Close settings">×</button></div>
+      <label class="field">Word mix<select id="category-select" name="category"><option value="general">General — a bit of everything</option></select><span class="field-help">General is the good stuff, all mixed together.</span></label>
+      <fieldset class="pace-field"><legend>Surprise timer</legend><div class="pace-options"><label><input type="radio" name="pace" value="quick"><span><strong>Quick</strong><small>30–60 sec</small></span></label><label><input type="radio" name="pace" value="classic" checked><span><strong>Classic</strong><small>45–90 sec</small></span></label><label><input type="radio" name="pace" value="relaxed"><span><strong>Relaxed</strong><small>75–120 sec</small></span></label></div><p class="field-help">A fresh, random length every round.</p></fieldset>
+      <label class="toggle-row"><span><strong>Sound on</strong><small>Ticking tension, then a proper buzzer.</small></span><input class="toggle" id="setting-sound" type="checkbox" name="sound" checked></label>
+      <label class="toggle-row"><span><strong>Vibration</strong><small>A little nudge, if your phone supports it.</small></span><input class="toggle" id="setting-haptics" type="checkbox" name="haptics" checked></label>
+      <label class="toggle-row"><span><strong>Show countdown</strong><small>Off keeps the ending a surprise.</small></span><input class="toggle" id="setting-countdown" type="checkbox" name="showCountdown"></label>
+      <label class="toggle-row"><span><strong>Keep screen awake</strong><small>While playing, when your browser allows it.</small></span><input class="toggle" id="setting-awake" type="checkbox" name="keepAwake" checked></label>
+      <label class="toggle-row"><span><strong>Keep score</strong><small>Optional. No rules, no automatic points.</small></span><input class="toggle" id="setting-scoring" type="checkbox" name="scoring" checked></label>
+      <div class="team-fields"><label class="field">First team<input id="team-one-name" name="teamOne" maxlength="20" placeholder="Team 1" autocomplete="off"></label><label class="field">Second team<input id="team-two-name" name="teamTwo" maxlength="20" placeholder="Team 2" autocomplete="off"></label></div>
+      <div class="score-adjustments"><span class="field-help">Score corrections</span><div><button id="subtract-one" type="button" class="text-button small">Team 1 −1</button><button id="subtract-two" type="button" class="text-button small">Team 2 −1</button></div></div>
+      <button type="button" id="reset-scores" class="text-button reset-button">Reset both scores</button>
+      <div class="dialog-save"><button type="submit" class="button primary">All set <span aria-hidden="true">✓</span></button></div>
+    </form>
+  </dialog>
+  <dialog id="help-dialog" aria-labelledby="help-heading"><div class="dialog-heading"><div><p class="eyebrow">YOUR PEOPLE. YOUR RULES.</p><h2 id="help-heading">Keep it moving.</h2></div><button type="button" class="icon-button close-dialog" aria-label="Close help">×</button></div><ol class="how-to-list"><li><span>01</span><div><strong>See it. Explain it.</strong><p>Get your partner or team to say the word on screen. Usually, you don’t say the word itself or use “sounds like” clues.</p></div></li><li><span>02</span><div><strong>Get it. Pass it.</strong><p>Tap the card for a new word, then pass the phone to the other team. Stuck? Skip with the same tap. No penalty.</p></div></li><li><span>03</span><div><strong>Don’t get caught.</strong><p>The buzzer ends the round. Award a point however your group likes, or don’t keep score at all.</p></div></li></ol><p class="help-note">Try sitting in alternating teams so every pass goes to the other side. The app won’t enforce any of it.</p><p class="help-note">Keep this page open while playing; switching apps or locking the phone can silence the buzzer. Check your media volume, too.</p><button type="button" class="button primary close-dialog">Got it. Let’s play.</button><p class="microcopy">Works offline after “Ready for offline play” appears.<br>No ads, accounts, or analytics.</p></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><div class="noscript">Pass It needs JavaScript to run the game. Enable it, then reload.</div></noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
