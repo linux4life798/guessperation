@@ -103,7 +103,7 @@
               .
             </p>
           </div>
-          <section class="scoreboard" id="home-scores" aria-label="Optional scorekeeping">
+          <section class="scoreboard" id="home-scores" tabindex="-1" aria-label="Optional scorekeeping">
             <div class="section-label">
               <span>SCORES</span>
               <button class="text-button" id="undo-home" type="button" hidden>Undo</button>
@@ -207,7 +207,7 @@
             <strong id="last-word-text"></strong>
           </div>
           <section id="award-panel" class="award-panel" aria-label="Award a point">
-            <p id="award-prompt">Give a point to either team. Your call.</p>
+            <p id="award-prompt" role="status">Award a point (optional)</p>
             <div class="score-grid">
               <button id="award-one" class="award-button team-one" type="button" data-award="0">
                 <span data-team-name="0">Team 1</span>
@@ -220,7 +220,7 @@
             </div>
             <div class="award-footer">
               <span id="end-scores"></span>
-              <button id="undo-award" class="text-button small" type="button" hidden>
+              <button id="undo-award" class="text-button" type="button" hidden>
                 Undo point
               </button>
             </div>
@@ -230,7 +230,7 @@
               Next round
               <span aria-hidden="true">→</span>
             </button>
-            <button type="button" id="back-home" class="text-button">Back home</button>
+            <button type="button" id="back-home" class="text-button">Home &amp; scores</button>
           </div>
         </section>
       </main>

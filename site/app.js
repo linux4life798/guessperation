@@ -141,12 +141,13 @@ function renderScores() {
     `${settings.teamNames[0]} ${scores[0]} · ${settings.teamNames[1]} ${scores[1]}`;
   $('award-prompt').textContent =
     awardTeam === null
-      ? 'Give a point to either team. Your call.'
+      ? 'Award a point (optional)'
       : `A point for ${settings.teamNames[awardTeam]}.`;
   $('undo-award').hidden = awardTeam === null;
   $('undo-home').hidden = homeUndo === null;
   $('home-scores').hidden = !settings.scoring;
   $('award-panel').hidden = !settings.scoring;
+  $('back-home').textContent = settings.scoring ? 'Home & scores' : 'Back home';
   $('reset-scores').disabled = scores.every((value) => value === 0);
 }
 
@@ -322,7 +323,32 @@ function adjustHomeScore(team, change) {
   renderScores();
 }
 
-// A late tap on the old card can hit a new button at the same coordinates.
+// A double tap can hit a different control when a screen or dialog changes.
+// Compare viewport coordinates: returning to the scores can scroll the page.
+const REPEAT_PRESS_MS = 350;
+const REPEAT_RADIUS_PX = 44; // About one tap target of thumb drift.
+let lastPress = null;
+function guardRepeatPress(event) {
+  if (event.detail === 0) return; // Keyboard or assistive activation.
+  const view = event.target.closest('dialog') || screen;
+  const now = performance.now();
+  const { clientX: x, clientY: y } = event;
+  if (
+    lastPress &&
+    view !== lastPress.view &&
+    now - lastPress.time < REPEAT_PRESS_MS &&
+    Math.hypot(x - lastPress.x, y - lastPress.y) < REPEAT_RADIUS_PX
+  ) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (event.type === 'click') lastPress = { view, x, y, time: now };
+}
+document.addEventListener('mousedown', guardRepeatPress, true); // Preserve focus, too.
+document.addEventListener('click', guardRepeatPress, true);
+
+// The buzzer can change screens without any preceding tap.
 // Leave keyboard and assistive activations (detail === 0) available immediately.
 $('end-screen').addEventListener(
   'click',
@@ -339,7 +365,13 @@ $('skip-word').addEventListener('click', nextWord);
 $('pause-round').addEventListener('click', pauseRound);
 $('resume-round').addEventListener('click', resumeRound);
 $('end-round').addEventListener('click', goHome);
-$('back-home').addEventListener('click', goHome);
+$('back-home').addEventListener('click', () => {
+  goHome();
+  if (settings.scoring) {
+    $('home-scores').focus({ preventScroll: true });
+    $('home-scores').scrollIntoView({ block: 'nearest' });
+  }
+});
 document.querySelector('.brand').addEventListener('click', (event) => {
   event.preventDefault();
   if (clock.state === 'running') pauseRound();

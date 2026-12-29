@@ -660,6 +660,7 @@ body[data-state='paused'] .app-shell {
   color: var(--muted);
   margin-bottom: 13px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .award-button {
   min-width: 0;
@@ -696,12 +697,17 @@ body[data-state='paused'] .app-shell {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 42px;
+  min-height: 44px;
   gap: 10px;
 }
+#undo-award {
+  flex: none;
+  color: var(--lime);
+}
 .award-footer > span {
-  color: var(--muted);
-  font-size: 11px;
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 600;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -1159,19 +1165,114 @@ body:has(dialog[open]) {
   }
   .centered-screen {
     min-height: calc(100svh - 65px);
+    padding-bottom: 20px;
   }
   .pause-symbol {
     display: none;
   }
   .centered-screen .action-stack {
-    margin-top: 20px;
-    gap: 8px;
+    flex-direction: row;
+    max-width: 480px;
+    margin-top: 16px;
+  }
+  .centered-screen h1 {
+    font-size: 34px;
   }
   .centered-screen .muted {
     margin-top: 10px;
   }
-  .centered-screen {
-    padding-bottom: 20px;
+}
+
+/* Make room for the last word and the actions before any scrolling. */
+@media (max-height: 840px) {
+  body[data-state='ended'] .app-shell {
+    padding-top: 0;
+  }
+  body[data-state='ended'] .topbar {
+    height: 65px;
+  }
+  .end-screen {
+    display: grid;
+    align-content: center;
+    min-height: calc(100svh - 65px);
+    padding: 6px 0 max(10px, env(safe-area-inset-bottom));
+  }
+  .end-intro .muted {
+    display: none;
+  }
+  .burst {
+    width: 54px;
+    height: 54px;
+  }
+  .burst span {
+    font-size: 30px;
+  }
+  .end-intro .eyebrow {
+    margin: 10px 0 6px;
+  }
+  .end-screen h1 {
+    font-size: 36px;
+  }
+  .last-word {
+    margin-top: 16px;
+    padding: 14px;
+    gap: 6px;
+  }
+  .last-word strong {
+    font-size: 24px;
+  }
+  .award-panel {
+    margin-top: 14px;
+  }
+  .award-panel > p {
+    margin-bottom: 8px;
+  }
+  .award-button {
+    padding: 10px;
+    min-height: 56px;
+  }
+  .end-screen .action-stack {
+    margin-top: 10px;
+    gap: 4px;
+  }
+}
+@media (max-height: 600px) {
+  .burst {
+    display: none;
+  }
+  .last-word {
+    margin-top: 10px;
+    padding: 10px;
+  }
+}
+@media (min-width: 550px) and (max-height: 550px) {
+  body[data-state='ended'] .app-shell {
+    max-width: 900px;
+  }
+  .end-screen {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    column-gap: 4vw;
+  }
+  .last-word {
+    grid-column: 1;
+  }
+  .award-panel {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    margin: 0;
+  }
+  .end-screen .action-stack {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    gap: 24px;
+  }
+  .end-screen .text-button {
+    flex: none;
+  }
+  .end-screen:has(.award-panel[hidden]) .last-word {
+    grid-area: 1 / 2;
+    margin: 0;
   }
 }
 

@@ -1,7 +1,7 @@
 // Scope all caches and requests to this installation, even on a shared host.
 const PREFIX = `guessperation:${self.registration.scope}:`;
 const OLD_PREFIX = `pass-it:${self.registration.scope}:`;
-const CACHE = `${PREFIX}v6`;
+const CACHE = `${PREFIX}v7`;
 // Cache the canonical directory URL. Some mounted static servers redirect
 // explicit index.html requests outside the app's subdirectory.
 const ASSETS = [

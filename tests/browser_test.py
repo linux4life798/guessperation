@@ -37,6 +37,27 @@ def fits(page, name):
         assert card['y'] >= 0 and card['bottom'] <= result['height'] + 1, (name, result)
     return result
 
+# Measure before any tap can auto-scroll a missing action into view.
+phone_sizes = [(320, 568), (360, 640), (375, 548), (390, 664), (393, 851),
+               (568, 320), (667, 375), (844, 390)]
+
+def check_actions(page, state, *ids):
+    failures = []
+    for width, height in phone_sizes:
+        page.set_viewport_size({'width': width, 'height': height})
+        page.evaluate('window.scrollTo(0, 0)')
+        fits(page, state)
+        assert page.evaluate('scrollY') == 0
+        for name in ids:
+            box = page.locator('#' + name).bounding_box()
+            if not box or box['height'] < 44 or box['y'] < 0 or box['y'] + box['height'] > height + 1:
+                failures.append((width, height, name, box))
+        if width in (320, 568):
+            page.screenshot(path=str(out / f'{state}-{width}.png'))
+    page.set_viewport_size({'width': 393, 'height': 851})
+    assert not failures, (state, len(failures), failures[:3])
+    passed(f'{state} actions fit eight phone viewports without scrolling')
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=args.chrome, headless=True)
     context = browser.new_context(viewport={'width': 393, 'height': 851}, device_scale_factor=1, is_mobile=True, has_touch=True, reduced_motion='reduce')
@@ -142,9 +163,17 @@ with sync_playwright() as p:
         passed('Accidental double-tap advances only once')
 
         paused_word = page.locator('#word-text').inner_text()
-        page.locator('#pause-round').tap()
+        page.set_viewport_size({'width': 568, 'height': 320})
+        pause = page.locator('#pause-round').bounding_box()
+        x, y = pause['x'] + pause['width'] / 2, pause['y'] + pause['height'] / 2
+        page.touchscreen.tap(x, y)
+        page.clock.fast_forward(200)
+        page.touchscreen.tap(x - 30, y)  # Allow some thumb drift.
+        assert page.locator('#pause-screen').is_visible(), 'Second tap ended the paused round'
+        passed('A repeat tap on Pause cannot abandon the round')
         expect(page.locator('#pause-screen')).to_be_visible()
         expect(page.locator('#word-card')).to_be_hidden()
+        check_actions(page, 'paused', 'resume-round', 'end-round')
         page.clock.fast_forward(180000)
         expect(page.locator('#pause-screen')).to_be_visible()
         # The second tap on Keep going lands on the newly visible word card.
@@ -160,6 +189,7 @@ with sync_playwright() as p:
         expect(page.locator('#play-screen')).to_be_visible()
         passed('Pause freezes deadline and hides but preserves prompt')
 
+        check_actions(page, 'playing', 'skip-word', 'pause-round')
         viewport_results = []
         for width, height in [(320,568),(360,640),(393,851),(844,390),(1280,800)]:
             page.set_viewport_size({'width':width,'height':height})
@@ -202,6 +232,13 @@ with sync_playwright() as p:
         assert page.locator('#award-one').is_enabled(), 'Late tap awarded a point'
         page.clock.fast_forward(900)
         passed('Buzzer blocks stray taps and focuses the result before scoring')
+        # Include a real long phrase, regardless of which word the shuffle picked.
+        last_word = page.locator('#last-word-text')
+        last_word.evaluate("el => el.textContent = 'Butterflies In Your Stomach'")
+        check_actions(page, 'buzzer', 'award-one', 'award-two', 'next-round', 'back-home')
+        last_word.evaluate('(el, word) => el.textContent = word', last)
+        expect(page.locator('#award-prompt')).to_contain_text('optional')
+        expect(page.locator('#back-home')).to_contain_text('scores')
         page.screenshot(path=str(out / 'mobile-buzzer.png'), full_page=True)
         passed('Deadline expires after suspended-time jump and generates one three-pulse buzzer')
         page.locator('#award-one').tap()
@@ -210,12 +247,37 @@ with sync_playwright() as p:
         assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [1,0]
         page.locator('#award-one').evaluate('(e) => e.click()')
         assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [1,0]
+        check_actions(page, 'awarded', 'undo-award', 'next-round', 'back-home')
         page.locator('#undo-award').tap()
         page.locator('#award-two').tap()
         assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [0,1]
         passed('Optional point award is single-use and can be undone/reassigned')
 
+        # The scores link must reach the controls, not just the top of a long page.
+        page.set_viewport_size({'width': 568, 'height': 320})
+        home = page.locator('#back-home').bounding_box()
+        x, y = home['x'] + home['width'] / 2, home['y'] + home['height'] / 2
+        page.touchscreen.tap(x, y)
+        # The second tap can land on a score control after the screen scrolls.
+        page.touchscreen.tap(x, y)
+        assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [0, 1]
+        expect(page.locator('#home-scores')).to_be_focused()
+        expect(page.locator('#home-scores')).to_be_in_viewport(ratio=1)
+        expect(page.locator('#reset-scores')).to_be_in_viewport(ratio=1)
+        expect(page.locator('#home-scores [data-score]')).to_have_text(['0', '1'])
+        page.clock.fast_forward(450)
+        page.locator('#home-scores [data-step="1"]').last.tap()
+        expect(page.locator('#home-scores [data-score]')).to_have_text(['0', '2'])
+        page.locator('#undo-home').tap()
+        passed('A second tap on Home & scores cannot change a score; deliberate taps still work')
+        page.set_viewport_size({'width': 393, 'height': 851})
+        page.locator('#start-round').tap()
+        page.clock.fast_forward(125000)
+        expect(page.locator('#end-screen')).to_be_visible()
+        page.clock.fast_forward(900)
         page.locator('#next-round').tap()
+        expect(page.locator('#round-label')).to_have_text('ROUND 3')
+        passed('Home & scores reaches reset; Next round needs no point')
         assert page.locator('#word-text').inner_text() not in seen
         page.keyboard.press('Escape')
         expect(page.locator('#pause-screen')).to_be_visible()
@@ -273,18 +335,32 @@ with sync_playwright() as p:
         page.locator('#next-round').tap()
         assert page.locator('#end-screen').is_visible(), 'Late tap started another round'
         page.clock.fast_forward(900)
+        check_actions(page, 'no-score', 'next-round', 'back-home')
+        expect(page.locator('#back-home')).to_have_text('Back home')
         assert page.evaluate('window.__audioEvents.length') == 0
         passed('Names/settings persist; countdown and mute work; scores are optional')
 
         page.locator('#back-home').tap()
+        # A double-tap on Save can hit Play on a short screen.
+        page.set_viewport_size({'width': 375, 'height': 548})
         page.locator('#deck-button').tap()
         option = page.locator('#category-select option').nth(1).get_attribute('value')
         page.locator('#category-select').select_option(option)
         page.locator('#setting-scoring').check()
         expect(page.locator('#team-one-name')).to_have_value('The Otters')
-        page.locator('#settings-form button[type="submit"]').tap()
+        save_settings = page.locator('#settings-form button[type="submit"]')
+        save_settings.scroll_into_view_if_needed()
+        save_box = save_settings.bounding_box()
+        x, y = save_box['x'] + save_box['width'] / 2, save_box['y'] + save_box['height'] / 2
+        page.touchscreen.tap(x, y)
+        page.touchscreen.tap(x, y)
+        expect(page.locator('#settings-dialog')).to_be_hidden()
+        expect(page.locator('#home-screen')).to_be_visible()
+        page.set_viewport_size({'width': 393, 'height': 851})
         category_words = page.evaluate('''async id => (await (await fetch('./words.json')).json()).categories.find(c=>c.id===id).words''', option)
-        page.locator('#start-round').tap()
+        page.locator('#start-round').press('Enter')
+        expect(page.locator('#play-screen')).to_be_visible()
+        passed('Double-tapping Save cannot start a round; keyboard Play still works')
         assert page.locator('#word-text').inner_text() in category_words
         passed('Optional categories restrict the deck without affecting default General')
         page.locator('#pause-round').tap()
