@@ -11,9 +11,10 @@ Guessperation is a pass-the-phone party game built with HTML, CSS and JavaScript
 [Open Guessperation](https://linux4life798.github.io/guessperation/) and tap **How to play** for seating diagrams, or **Play** to start with the General deck.
 
 1. Sit within reach and count off 1, 2, 1, 2 to make two teams. **Even group:** sit in a circle and pass clockwise. **Odd group:** form a U, leaving a gap between the two Team 1 players at the ends. Pass along the U and reverse at each end.
-2. Give clues to your team without saying the word. Guessed it? Tap the card, then pass to the next opponent. Stuck? Tap **Skip** and keep the phone. Both actions draw a new word without changing the score or restarting the timer.
-3. Holding the phone at the buzz? You’re caught. If both players are holding it, the passer is caught. If keeping score, give the other team one point.
-4. The caught player keeps the phone, taps **Next round** and gives clues for a fresh word. Keep the same passing direction, reversing at the ends of the U as usual. Pass only after a correct guess.
+2. Give clues without saying the word or using “sounds like” clues. All your teammates can guess at once. Opponents stay quiet.
+3. On the first correct guess, tap the card and pass to the next opponent, not the guesser. Stuck? Tap **Skip** and keep the phone. Both actions draw a new word without changing the score or restarting the timer.
+4. The buzzer ends the round. Don’t finish the old word. Whoever holds the phone is caught. If both players are holding it, the passer is caught. If keeping score, give the other team one point.
+5. **Same player, new word.** The caught player keeps the phone and taps **Start next round** to start a fresh timer and give the first clues for a new word. Pass only after a teammate gets one right. Continue in the same direction, reversing at the ends of the U as usual.
 
 These are suggested rules. The game doesn’t track players or turns, and scoring is optional.
 

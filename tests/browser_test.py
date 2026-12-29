@@ -48,7 +48,9 @@ def check_actions(page, state, *ids):
         page.evaluate('window.scrollTo(0, 0)')
         fits(page, state)
         if state in ('buzzer', 'awarded', 'no-score'):
-            expect(page.get_by_text('Keep the phone. You start next.', exact=True)).to_be_in_viewport(ratio=1)
+            expect(page.locator('#restart-hint')).to_be_in_viewport(ratio=1)
+            expect(page.locator('#last-word-text')).to_be_in_viewport(ratio=1)
+            expect(page.get_by_text('Same player. New word.', exact=True)).to_be_in_viewport(ratio=1)
         assert page.evaluate('scrollY') == 0
         for name in ids:
             box = page.locator('#' + name).bounding_box()
@@ -145,9 +147,15 @@ with sync_playwright() as p:
             help_dialog.get_by_role('button', name='Got it').tap()
             expect(help_dialog).to_be_hidden()
             page.clock.fast_forward(450)
-        # Reopening after a partial scroll can leave the top of the guide cut off.
         help_button.press('Enter')
+        expect(help_dialog).to_contain_text('All your teammates can guess at once.')
+        expect(help_dialog).to_contain_text('Opponents stay quiet.')
+        expect(help_dialog).to_contain_text('First correct guess?')
+        expect(help_dialog).to_contain_text('next opponent, not the guesser')
+        passed('Any teammate can solve the word; the next opponent gets the phone')
+        # Reopening after a partial scroll can leave the top of the guide cut off.
         help_dialog.evaluate('e => e.scrollTop = 20')
+        assert help_dialog.evaluate('e => e.scrollTop') > 0
         page.keyboard.press('Escape')
         help_button.press('Enter')
         expect(help_dialog).to_have_js_property('scrollTop', 0, timeout=500)
@@ -272,7 +280,11 @@ with sync_playwright() as p:
         expect(page.locator('#award-prompt')).to_contain_text('optional')
         expect(page.locator('#award-prompt')).to_contain_text('Give the other team a point')
         expect(page.locator('#end-scores')).to_have_text('Team 1: 0 · Team 2: 0')
-        expect(page.locator('#end-heading')).to_have_accessible_description('Keep the phone. You start next.')
+        expect(page.locator('#end-heading')).to_have_accessible_description('Keep the phone. You give the first clues.')
+        start_next = page.get_by_role('button', name='Start next round', exact=True)
+        expect(start_next).to_have_accessible_description('Same player. New word.')
+        expect(page.locator('.last-word')).to_have_text(f'The word was {last}')
+        passed('The expired word is a recap; the next round starts with a new word')
         expect(page.locator('#back-home')).to_contain_text('scores')
         page.screenshot(path=str(out / 'mobile-buzzer.png'), full_page=True)
         passed('Deadline expires after suspended-time jump and generates one three-pulse buzzer')
@@ -311,10 +323,25 @@ with sync_playwright() as p:
         expect(page.locator('#end-screen')).to_be_visible()
         page.clock.fast_forward(900)
         caught_word = page.locator('#last-word-text').inner_text()
-        page.locator('#next-round').tap()
+
+        def remaining_words():
+            return page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.general')).remaining.length")
+
+        remaining_at_buzz = remaining_words()
+        page.clock.fast_forward(125000)  # Nothing starts or draws while the recap is showing.
+        expect(page.locator('#last-word-text')).to_have_text(caught_word)
+        assert remaining_words() == remaining_at_buzz
+        start_next.tap()
         expect(page.locator('#round-label')).to_have_text('ROUND 3')
-        assert page.locator('#word-text').inner_text() != caught_word
-        passed('Next round gives the same phone a fresh word after the buzzer')
+        opening_word = page.locator('#word-text').inner_text()
+        assert opening_word != caught_word and opening_word not in seen
+        assert remaining_words() == remaining_at_buzz - 1
+        page.clock.fast_forward(350)
+        skip.tap()
+        expect(page.locator('#round-label')).to_have_text('ROUND 3')
+        assert page.locator('#word-text').inner_text() not in (caught_word, opening_word)
+        assert remaining_words() == remaining_at_buzz - 2
+        passed('Restart draws exactly one new word; Skip changes it without ending the turn')
         passed('Home & scores reaches reset; Next round needs no point')
         assert page.locator('#word-text').inner_text() not in seen
         page.keyboard.press('Escape')
@@ -408,7 +435,10 @@ with sync_playwright() as p:
         expect(help_dialog).to_be_visible()
         expect(help_dialog).to_contain_text('Tap Skip')
         expect(help_dialog).to_contain_text('the passer is caught')
-        expect(help_dialog).to_contain_text('fresh word')
+        expect(help_dialog).to_contain_text('Don’t finish the old word.')
+        expect(help_dialog).to_contain_text('Start next round')
+        expect(help_dialog).to_contain_text('give the first clues for a new word')
+        expect(help_dialog).to_contain_text('Pass only after a teammate gets one right.')
         page.keyboard.press('Escape')
         expect(help_dialog).to_be_hidden()
         expect(help_button).to_be_focused()

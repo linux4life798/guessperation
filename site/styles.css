@@ -602,6 +602,9 @@ body[data-state='paused'] .app-shell {
 }
 
 .end-screen {
+  display: grid;
+  align-content: center;
+  min-height: calc(100svh - 96px);
   text-align: center;
   padding: 14px 0 max(25px, env(safe-area-inset-bottom));
 }
@@ -614,6 +617,7 @@ body[data-state='paused'] .app-shell {
   margin-top: 12px;
   font-size: 15px;
   line-height: 1.4;
+  text-wrap: balance;
   color: var(--lime);
 }
 .burst {
@@ -640,24 +644,23 @@ body[data-state='paused'] .app-shell {
   transform: rotate(-8deg);
 }
 .last-word {
-  padding: 25px 18px;
-  margin-top: 29px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.last-word .tiny-label {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.4;
   color: var(--muted);
-  font-size: 9px;
-}
-.last-word strong {
-  font-size: 29px;
-  letter-spacing: -0.8px;
-  line-height: 1.2;
+  text-wrap: balance;
   overflow-wrap: anywhere;
+}
+#next-round {
+  padding-block: 10px;
+  line-height: 1.25;
+  text-align: left;
+}
+#next-round-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
 }
 .award-panel {
   margin-top: 26px;
@@ -1115,6 +1118,7 @@ body:has(dialog[open]) {
     padding: 35px;
   }
   .end-screen {
+    min-height: calc(100svh - 104px);
     padding-top: 28px;
   }
 }
@@ -1281,8 +1285,6 @@ body:has(dialog[open]) {
     height: 65px;
   }
   .end-screen {
-    display: grid;
-    align-content: center;
     min-height: calc(100svh - 65px);
     padding: 6px 0 max(10px, env(safe-area-inset-bottom));
   }
@@ -1304,12 +1306,7 @@ body:has(dialog[open]) {
     font-size: 36px;
   }
   .last-word {
-    margin-top: 16px;
-    padding: 14px;
-    gap: 6px;
-  }
-  .last-word strong {
-    font-size: 24px;
+    margin-top: 6px;
   }
   .award-panel {
     margin-top: 14px;
@@ -1331,10 +1328,6 @@ body:has(dialog[open]) {
   .end-intro .eyebrow {
     display: none;
   }
-  .last-word {
-    margin-top: 10px;
-    padding: 10px;
-  }
   .award-button {
     padding: 6px;
     gap: 5px;
@@ -1347,19 +1340,12 @@ body:has(dialog[open]) {
   body[data-state='ended'] .app-shell {
     max-width: 900px;
   }
-  .end-screen {
+  .end-screen:has(.award-panel:not([hidden])) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     column-gap: 4vw;
-  }
-  .last-word {
-    grid-column: 1;
-  }
-  .last-word strong {
-    font-size: 20px;
+    align-items: center;
   }
   .award-panel {
-    grid-area: 1 / 2 / 3 / 3;
-    align-self: center;
     margin: 0;
   }
   .end-screen .action-stack {
@@ -1370,10 +1356,6 @@ body:has(dialog[open]) {
   }
   .end-screen .text-button {
     flex: none;
-  }
-  .end-screen:has(.award-panel[hidden]) .last-word {
-    grid-area: 1 / 2;
-    margin: 0;
   }
 }
 

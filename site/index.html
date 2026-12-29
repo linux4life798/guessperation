@@ -201,11 +201,8 @@
             </div>
             <p class="eyebrow">THAT’S TIME</p>
             <h1 id="end-heading" tabindex="-1" aria-describedby="restart-hint">Caught you!</h1>
-            <p class="restart-hint" id="restart-hint">Keep the phone. You start next.</p>
-          </div>
-          <div class="last-word">
-            <span class="tiny-label">THE LAST WORD WAS</span>
-            <strong id="last-word-text"></strong>
+            <p class="restart-hint" id="restart-hint">Keep the phone. You give the first clues.</p>
+            <p class="last-word">The word was <strong id="last-word-text"></strong></p>
           </div>
           <section id="award-panel" class="award-panel" aria-label="Award a point">
             <p id="award-prompt" role="status">Give the other team a point (optional)</p>
@@ -227,8 +224,17 @@
             </div>
           </section>
           <div class="action-stack">
-            <button type="button" id="next-round" class="button primary">
-              Next round
+            <button
+              type="button"
+              id="next-round"
+              class="button primary"
+              aria-labelledby="next-round-label"
+              aria-describedby="next-round-note"
+            >
+              <span>
+                <span id="next-round-label">Start next round</span>
+                <small id="next-round-note">Same player. New word.</small>
+              </span>
               <span aria-hidden="true">→</span>
             </button>
             <button type="button" id="back-home" class="text-button">Home &amp; scores</button>
@@ -413,16 +419,19 @@
           <span>01</span>
           <div>
             <strong>Give clues to your team.</strong>
-            <p>Describe the word without saying it or using “sounds like” clues.</p>
+            <p>
+              Describe the word without saying it or using “sounds like” clues. All your teammates
+              can guess at once. Opponents stay quiet.
+            </p>
           </div>
         </li>
         <li>
           <span>02</span>
           <div>
-            <strong>Guessed it? Tap the card.</strong>
+            <strong>First correct guess? Tap the card.</strong>
             <p>
-              Pass to the next opponent right away. Stuck? Tap <b>Skip</b> for a new word and keep the
-              phone. The clock keeps ticking.
+              Pass to the next opponent, not the guesser. Stuck? Tap <b>Skip</b> for a new word
+              and keep the phone. The clock keeps ticking.
             </p>
           </div>
         </li>
@@ -434,9 +443,15 @@
               Whoever has the phone. If you’re both holding it, the passer is caught. Keeping score?
               Give the other team a point.
             </p>
+          </div>
+        </li>
+        <li>
+          <span>04</span>
+          <div>
+            <strong>Caught? Keep the phone.</strong>
             <p>
-              <b>Caught? Keep the phone.</b> Tap <b>Next round</b> and give clues for a fresh word.
-              When your team guesses it, pass as usual.
+              Don’t finish the old word. Tap <b>Start next round</b> and give the first clues for a
+              new word. Pass only after a teammate gets one right.
             </p>
           </div>
         </li>
