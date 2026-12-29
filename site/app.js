@@ -138,10 +138,10 @@ function renderScores() {
     el.setAttribute('aria-label', `Give one point to ${settings.teamNames[team]}`);
   });
   $('end-scores').textContent =
-    `${settings.teamNames[0]} ${scores[0]} · ${settings.teamNames[1]} ${scores[1]}`;
+    `${settings.teamNames[0]}: ${scores[0]} · ${settings.teamNames[1]}: ${scores[1]}`;
   $('award-prompt').textContent =
     awardTeam === null
-      ? 'Award a point (optional)'
+      ? 'Give the other team a point (optional)'
       : `A point for ${settings.teamNames[awardTeam]}.`;
   $('undo-award').hidden = awardTeam === null;
   $('undo-home').hidden = homeUndo === null;
@@ -388,7 +388,11 @@ $('sound-toggle').addEventListener('click', () => {
 });
 $('open-settings').addEventListener('click', openSettings);
 $('deck-button').addEventListener('click', openSettings);
-$('open-help').addEventListener('click', () => $('help-dialog').showModal());
+$('open-help').addEventListener('click', () => {
+  const guide = $('help-dialog');
+  guide.showModal();
+  guide.scrollTop = 0; // Show both seating diagrams again, even after scrolling to the rules.
+});
 document
   .querySelectorAll('.close-dialog')
   .forEach((button) => button.addEventListener('click', () => button.closest('dialog').close()));

@@ -8,9 +8,14 @@ Guessperation is a pass-the-phone party game built with HTML, CSS and JavaScript
 
 ## Play
 
-1. [Open Guessperation](https://linux4life798.github.io/guessperation/) and tap **Play**. General is selected by default.
-2. Explain the big word. Guessed it? Tap the card, then pass the phone. Stuck? Tap **Skip** and keep the phone. Both actions draw a new word without changing the score or restarting the timer.
-3. A random timer ends the round. Award a point to either team or just start the next round. The game does not assign sides, enforce clue rules, or impose player counts.
+[Open Guessperation](https://linux4life798.github.io/guessperation/) and tap **How to play** for seating diagrams, or **Play** to start with the General deck.
+
+1. Sit within reach and count off 1, 2, 1, 2 to make two teams. **Even group:** sit in a circle and pass clockwise. **Odd group:** form a U, leaving a gap between the two Team 1 players at the ends. Pass along the U and reverse at each end.
+2. Give clues to your team without saying the word. Guessed it? Tap the card, then pass to the next opponent. Stuck? Tap **Skip** and keep the phone. Both actions draw a new word without changing the score or restarting the timer.
+3. Holding the phone at the buzz? You’re caught. If both players are holding it, the passer is caught. If keeping score, give the other team one point.
+4. The caught player keeps the phone, taps **Next round** and gives clues for a fresh word. Keep the same passing direction, reversing at the ends of the U as usual. Pass only after a correct guess.
+
+These are suggested rules. The game doesn’t track players or turns, and scoring is optional.
 
 The home scoreboard has **−** and **+** controls and **Reset scores**. Confirm to clear both totals without losing names, settings or words. **Undo** reverses the last change until you start a round or reload. Turning off **Keep score** hides the scoreboard without clearing it.
 

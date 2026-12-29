@@ -47,6 +47,8 @@ def check_actions(page, state, *ids):
         page.set_viewport_size({'width': width, 'height': height})
         page.evaluate('window.scrollTo(0, 0)')
         fits(page, state)
+        if state in ('buzzer', 'awarded', 'no-score'):
+            expect(page.get_by_text('Keep the phone. You start next.', exact=True)).to_be_in_viewport(ratio=1)
         assert page.evaluate('scrollY') == 0
         for name in ids:
             box = page.locator('#' + name).bounding_box()
@@ -101,6 +103,11 @@ with sync_playwright() as p:
         expect(page.locator('.intro p')).to_contain_text(re.compile(r'guess', re.I))
         passed('Title, wordmark, tagline and install name agree')
 
+        help_button = page.get_by_role('button', name='How to play', exact=True)
+        help_dialog = page.get_by_role('dialog', name='How to play')
+        circle = help_dialog.get_by_role('img', name=re.compile('clockwise', re.I))
+        horseshoe = help_dialog.get_by_role('img', name=re.compile('reverse', re.I))
+
         # Measure the actual name and CTA, not just a min-width or viewport tag.
         for width, height in [(320,568), (360,640), (393,851), (568,320), (844,390), (1280,800)]:
             page.set_viewport_size({'width':width,'height':height})
@@ -115,6 +122,7 @@ with sync_playwright() as p:
             assert layout['gap'] >= 4, (width,layout)
             assert page.locator('.sample-clue').is_visible(), f'Missing example at {width}×{height}'
             assert layout['lines'] == 2 and layout['bottom'] <= height, (width,layout)
+            expect(help_button).to_be_in_viewport(ratio=1, timeout=500)
             if width <= 393:
                 expect(page.locator('#reset-scores')).to_be_in_viewport(ratio=1, timeout=500)
             page.screenshot(path=str(out / f'home-{width}x{height}.png'))
@@ -122,6 +130,30 @@ with sync_playwright() as p:
         passed('Headline, controls and Play fit across six home layouts')
         fits(page, 'mobile home')
         page.screenshot(path=str(out / 'mobile-home.png'), full_page=True)
+
+        # The host should be able to show the seating diagrams without scrolling.
+        for width, height in [(320, 568), (393, 851), (568, 320)]:
+            page.set_viewport_size({'width': width, 'height': height})
+            help_button.tap()
+            expect(help_dialog).to_be_visible()
+            expect(circle).to_be_in_viewport(ratio=1)
+            expect(horseshoe).to_be_in_viewport(ratio=1)
+            expect(help_dialog.get_by_text('Give clues to your team.', exact=True)).to_be_in_viewport(ratio=1)
+            expect(help_dialog.locator('figcaption').last).to_contain_text('gap')
+            assert help_dialog.evaluate('e => e.scrollWidth <= e.clientWidth')
+            page.screenshot(path=str(out / f'help-{width}.png'))
+            help_dialog.get_by_role('button', name='Got it').tap()
+            expect(help_dialog).to_be_hidden()
+            page.clock.fast_forward(450)
+        # Reopening after a partial scroll can leave the top of the guide cut off.
+        help_button.press('Enter')
+        help_dialog.evaluate('e => e.scrollTop = 20')
+        page.keyboard.press('Escape')
+        help_button.press('Enter')
+        expect(help_dialog).to_have_js_property('scrollTop', 0, timeout=500)
+        page.keyboard.press('Escape')
+        page.set_viewport_size({'width': 393, 'height': 851})
+        passed('How to play opens directly to both seating diagrams, even on short screens')
 
         page.locator('#start-round').tap()
         expect(page.locator('#play-screen')).to_be_visible()
@@ -238,6 +270,9 @@ with sync_playwright() as p:
         check_actions(page, 'buzzer', 'award-one', 'award-two', 'next-round', 'back-home')
         last_word.evaluate('(el, word) => el.textContent = word', last)
         expect(page.locator('#award-prompt')).to_contain_text('optional')
+        expect(page.locator('#award-prompt')).to_contain_text('Give the other team a point')
+        expect(page.locator('#end-scores')).to_have_text('Team 1: 0 · Team 2: 0')
+        expect(page.locator('#end-heading')).to_have_accessible_description('Keep the phone. You start next.')
         expect(page.locator('#back-home')).to_contain_text('scores')
         page.screenshot(path=str(out / 'mobile-buzzer.png'), full_page=True)
         passed('Deadline expires after suspended-time jump and generates one three-pulse buzzer')
@@ -275,8 +310,11 @@ with sync_playwright() as p:
         page.clock.fast_forward(125000)
         expect(page.locator('#end-screen')).to_be_visible()
         page.clock.fast_forward(900)
+        caught_word = page.locator('#last-word-text').inner_text()
         page.locator('#next-round').tap()
         expect(page.locator('#round-label')).to_have_text('ROUND 3')
+        assert page.locator('#word-text').inner_text() != caught_word
+        passed('Next round gives the same phone a fresh word after the buzzer')
         passed('Home & scores reaches reset; Next round needs no point')
         assert page.locator('#word-text').inner_text() not in seen
         page.keyboard.press('Escape')
@@ -366,11 +404,14 @@ with sync_playwright() as p:
         page.locator('#pause-round').tap()
         page.locator('#end-round').tap()
 
-        page.locator('#open-help').tap()
-        expect(page.locator('#help-dialog')).to_be_visible()
-        expect(page.locator('#help-dialog')).to_contain_text('Tap Skip')
+        help_button.press('Enter')
+        expect(help_dialog).to_be_visible()
+        expect(help_dialog).to_contain_text('Tap Skip')
+        expect(help_dialog).to_contain_text('the passer is caught')
+        expect(help_dialog).to_contain_text('fresh word')
         page.keyboard.press('Escape')
-        expect(page.locator('#help-dialog')).to_be_hidden()
+        expect(help_dialog).to_be_hidden()
+        expect(help_button).to_be_focused()
         passed('Escape dismisses the help dialog')
         expect(board.locator('[data-score]')).to_have_text(['1', '1'])
         board.get_by_role('button', name=re.compile('Badgers.*Subtract one')).tap()
@@ -410,6 +451,11 @@ with sync_playwright() as p:
         expect(page.locator('#start-round')).to_be_enabled()
         page.goto(args.url + 'index.html')
         expect(page.locator('#start-round')).to_be_enabled()
+        help_button.tap()
+        expect(circle).to_be_visible()
+        expect(horseshoe).to_be_visible()
+        help_dialog.get_by_role('button', name='Close help').tap()
+        passed('Seating guide works offline without downloading illustrations')
         page.locator('#start-round').tap()
         first_offline = page.locator('#word-text').inner_text()
         page.clock.fast_forward(250)

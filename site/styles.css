@@ -284,9 +284,22 @@ p {
 .text-button:hover {
   text-decoration: underline;
 }
-.text-button.small {
-  font-size: 11px;
-  font-weight: 550;
+.play-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+#pace-summary {
+  margin: 0;
+  text-align: left;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+#open-help {
+  flex: none;
+  color: var(--lime);
+  text-decoration: underline;
 }
 .chevron {
   padding-left: 10px;
@@ -417,20 +430,11 @@ p {
   color: var(--coral);
 }
 .home-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: #a1ad98;
-  font-size: 9px;
-  gap: 10px;
-  margin: 21px 0 0;
-  padding-bottom: max(18px, env(safe-area-inset-bottom));
-}
-.home-footer > span {
-  text-align: right;
-}
-.home-footer button {
   color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+  margin-top: 21px;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
 }
 
 /* Gameplay: the card takes the entire useful screen, not a tiny Next button. */
@@ -606,8 +610,11 @@ body[data-state='paused'] .app-shell {
   margin: 21px 0 10px;
   color: var(--coral);
 }
-.end-intro .muted {
+.restart-hint {
   margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--lime);
 }
 .burst {
   width: 88px;
@@ -912,20 +919,76 @@ dialog::backdrop {
 .dialog-save {
   margin-top: 20px;
 }
+/* Teach the two passing routes together, using team numbers and shapes as well as color. */
+#help-dialog {
+  padding: clamp(16px, 5vw, 24px);
+}
+#help-dialog .dialog-heading {
+  margin-bottom: 12px;
+}
+#help-dialog .icon-button {
+  width: 44px;
+  height: 44px;
+}
+.setup-intro {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.seating {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 14px 0 20px;
+  padding: 14px 0;
+  background: var(--surface);
+  border-radius: 16px;
+  text-align: center;
+  font-size: 14px;
+}
+.seating figure {
+  margin: 0;
+  padding: 0 8px;
+}
+.seating figure + figure {
+  border-left: 1px solid var(--border);
+}
+.seating svg {
+  width: min(100%, 132px);
+  margin: 10px auto;
+  stroke: none;
+}
+.seating use {
+  fill: var(--ink);
+  text-anchor: middle;
+  font-size: 15px;
+  font-weight: 800;
+}
+.seating .route {
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+.seating .direction {
+  stroke: var(--paper);
+  stroke-width: 4;
+}
+.seating figcaption {
+  line-height: 1.4;
+  font-size: 13px;
+  text-wrap: balance;
+}
 .how-to-list {
   padding: 0;
   list-style: none;
-  margin: 10px 0 23px;
+  margin: 0;
 }
 .how-to-list > li {
   display: flex;
-  gap: 17px;
-  margin: 23px 0;
+  gap: 12px;
+  margin: 15px 0;
 }
 .how-to-list > li > span {
   color: var(--lime);
-  font-size: 11px;
-  line-height: 1.9;
+  font-size: 12px;
+  line-height: 1.7;
   font-variant-numeric: tabular-nums;
 }
 .how-to-list strong {
@@ -933,20 +996,50 @@ dialog::backdrop {
   font-weight: 650;
   letter-spacing: -0.2px;
 }
-.how-to-list p {
-  font-size: 12px;
+.how-to-list p,
+.help-note {
+  font-size: 14px;
+  line-height: 1.45;
   color: var(--muted);
-  line-height: 1.8;
-  margin-top: 8px;
+  margin-top: 5px;
+}
+.how-to-list b {
+  color: var(--paper);
 }
 .help-note {
-  font-size: 11px;
-  line-height: 1.8;
-  color: var(--muted);
+  font-size: 12px;
   margin: 16px 0;
 }
-.help-note + .primary {
-  margin-top: 25px;
+@media (min-width: 550px) and (max-height: 550px) {
+  #help-dialog {
+    max-width: 680px;
+    padding: 14px 18px;
+  }
+  #help-dialog .eyebrow {
+    display: none;
+  }
+  #help-dialog .dialog-heading {
+    align-items: center;
+    margin-bottom: 0;
+  }
+  .seating {
+    padding: 10px 0;
+    margin-top: 8px;
+  }
+  .seating figure {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    gap: 4px 10px;
+    text-align: left;
+    align-content: center;
+  }
+  .seating svg {
+    grid-area: 1 / 1 / 3 / 2;
+    margin: auto;
+  }
+  .seating strong {
+    align-self: end;
+  }
 }
 .toast {
   position: fixed;
@@ -1069,9 +1162,8 @@ body:has(dialog[open]) {
   .sample-stage {
     margin: 18px 5px 12px;
   }
-  .scoreboard,
-  #pace-summary {
-    margin-top: 6px;
+  .scoreboard {
+    margin-top: 0;
   }
 }
 
@@ -1107,9 +1199,6 @@ body:has(dialog[open]) {
   .deck-meta {
     font-size: 11px;
     margin-bottom: 2px;
-  }
-  #pace-summary {
-    margin-top: 7px;
   }
 }
 
@@ -1197,8 +1286,9 @@ body:has(dialog[open]) {
     min-height: calc(100svh - 65px);
     padding: 6px 0 max(10px, env(safe-area-inset-bottom));
   }
-  .end-intro .muted {
-    display: none;
+  .restart-hint {
+    margin-top: 5px;
+    font-size: 13px;
   }
   .burst {
     width: 54px;
@@ -1237,12 +1327,20 @@ body:has(dialog[open]) {
   }
 }
 @media (max-height: 600px) {
-  .burst {
+  .burst,
+  .end-intro .eyebrow {
     display: none;
   }
   .last-word {
     margin-top: 10px;
     padding: 10px;
+  }
+  .award-button {
+    padding: 6px;
+    gap: 5px;
+  }
+  .award-button strong {
+    font-size: 21px;
   }
 }
 @media (min-width: 550px) and (max-height: 550px) {
@@ -1255,6 +1353,9 @@ body:has(dialog[open]) {
   }
   .last-word {
     grid-column: 1;
+  }
+  .last-word strong {
+    font-size: 20px;
   }
   .award-panel {
     grid-area: 1 / 2 / 3 / 3;

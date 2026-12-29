@@ -96,7 +96,12 @@
               <span>Play</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
             </button>
-            <p id="pace-summary" class="microcopy">Surprise timer · 45–90 seconds</p>
+            <div class="play-details">
+              <p id="pace-summary" class="microcopy">Surprise timer · 45–90 seconds</p>
+              <button type="button" id="open-help" class="text-button" aria-haspopup="dialog">
+                How to play
+              </button>
+            </div>
             <p id="load-error" class="error" role="alert" hidden>
               Couldn’t load the words. Check your connection and
               <button id="retry-load" class="text-button" type="button">try again</button>
@@ -125,10 +130,6 @@
             </div>
           </section>
           <footer class="home-footer">
-            <button type="button" id="open-help" class="text-button small">
-              How to play
-              <span aria-hidden="true">↗</span>
-            </button>
             <span id="offline-status">No accounts. Just play.</span>
           </footer>
         </section>
@@ -199,15 +200,15 @@
               <span>!</span>
             </div>
             <p class="eyebrow">THAT’S TIME</p>
-            <h1 id="end-heading" tabindex="-1">Caught you!</h1>
-            <p class="muted">Still holding the phone?</p>
+            <h1 id="end-heading" tabindex="-1" aria-describedby="restart-hint">Caught you!</h1>
+            <p class="restart-hint" id="restart-hint">Keep the phone. You start next.</p>
           </div>
           <div class="last-word">
             <span class="tiny-label">THE LAST WORD WAS</span>
             <strong id="last-word-text"></strong>
           </div>
           <section id="award-panel" class="award-panel" aria-label="Award a point">
-            <p id="award-prompt" role="status">Award a point (optional)</p>
+            <p id="award-prompt" role="status">Give the other team a point (optional)</p>
             <div class="score-grid">
               <button id="award-one" class="award-button team-one" type="button" data-award="0">
                 <span data-team-name="0">Team 1</span>
@@ -349,50 +350,100 @@
     <dialog id="help-dialog" aria-labelledby="help-heading">
       <div class="dialog-heading">
         <div>
-          <p class="eyebrow">YOUR PEOPLE. YOUR RULES.</p>
+          <p class="eyebrow">TWO TEAMS. ONE PHONE.</p>
           <h2 id="help-heading">How to play</h2>
         </div>
         <button type="button" class="icon-button close-dialog" aria-label="Close help">×</button>
+      </div>
+      <p class="setup-intro">Sit within reach. Count off “1, 2, 1, 2…” Those are your teams.</p>
+      <div class="seating">
+        <figure>
+          <strong>Even group</strong>
+          <svg
+            viewBox="0 0 132 132"
+            role="img"
+            aria-label="Eight players alternating teams 1 and 2 in a circle. Pass clockwise."
+          >
+            <defs>
+              <g id="seat-a">
+                <circle r="13" fill="var(--lime)" />
+                <text y="5">1</text>
+              </g>
+              <g id="seat-b">
+                <rect x="-12" y="-12" width="24" height="24" rx="6" fill="var(--coral)" />
+                <text y="5">2</text>
+              </g>
+            </defs>
+            <circle class="route" cx="66" cy="66" r="50" />
+            <use href="#seat-a" x="66" y="16" />
+            <use href="#seat-b" x="101" y="31" />
+            <use href="#seat-a" x="116" y="66" />
+            <use href="#seat-b" x="101" y="101" />
+            <use href="#seat-a" x="66" y="116" />
+            <use href="#seat-b" x="31" y="101" />
+            <use href="#seat-a" x="16" y="66" />
+            <use href="#seat-b" x="31" y="31" />
+            <path class="direction" d="M54 86a23 23 0 1 1 35-20v4m-9-9 9 9 9-9" />
+          </svg>
+          <figcaption>Sit in a circle. Pass clockwise, one seat at a time.</figcaption>
+        </figure>
+        <figure>
+          <strong>Odd group</strong>
+          <svg
+            viewBox="0 0 132 132"
+            role="img"
+            aria-label="Seven players alternating teams 1 and 2 in a U. Reverse at each end, never across the gap."
+          >
+            <path class="route" d="M16 16v50a50 50 0 0 0 100 0V16" />
+            <use href="#seat-a" x="16" y="16" />
+            <use href="#seat-b" x="16" y="51" />
+            <use href="#seat-a" x="25" y="94" />
+            <use href="#seat-b" x="66" y="116" />
+            <use href="#seat-a" x="107" y="94" />
+            <use href="#seat-b" x="116" y="51" />
+            <use href="#seat-a" x="116" y="16" />
+            <path class="direction" d="M56 68V39a9 9 0 0 0-18 0v15m-7-7 7 7 7-7" />
+            <path class="direction" d="M76 68V39a9 9 0 0 1 18 0v15m-7-7 7 7 7-7" />
+          </svg>
+          <figcaption>Leave a gap where two 1s meet. Turn back at each end.</figcaption>
+        </figure>
       </div>
       <ol class="how-to-list">
         <li>
           <span>01</span>
           <div>
-            <strong>See it. Explain it.</strong>
-            <p>
-              Get your partner or team to say the word on screen. Usually, you don’t say the word
-              itself or use “sounds like” clues.
-            </p>
+            <strong>Give clues to your team.</strong>
+            <p>Describe the word without saying it or using “sounds like” clues.</p>
           </div>
         </li>
         <li>
           <span>02</span>
           <div>
-            <strong>Got it? Pass the phone.</strong>
+            <strong>Guessed it? Tap the card.</strong>
             <p>
-              When they guess it, tap the card, then pass the phone. Stuck? Tap Skip for a new
-              word and keep the phone. No penalty. The timer keeps running.
+              Pass to the next opponent right away. Stuck? Tap <b>Skip</b> for a new word and keep the
+              phone. The clock keeps ticking.
             </p>
           </div>
         </li>
         <li>
           <span>03</span>
           <div>
-            <strong>Don’t get caught.</strong>
+            <strong>Who’s caught at the buzz?</strong>
             <p>
-              The buzzer ends the round. Award a point however your group likes, or don’t keep score
-              at all. Adjust or reset scores on the home screen.
+              Whoever has the phone. If you’re both holding it, the passer is caught. Keeping score?
+              Give the other team a point.
+            </p>
+            <p>
+              <b>Caught? Keep the phone.</b> Tap <b>Next round</b> and give clues for a fresh word.
+              When your team guesses it, pass as usual.
             </p>
           </div>
         </li>
       </ol>
       <p class="help-note">
-        Try sitting in alternating teams so every pass goes to the other side. The app won’t enforce
-        any of it.
-      </p>
-      <p class="help-note">
-        Keep this page open while playing; switching apps or locking the phone can silence the
-        buzzer. Check your media volume, too.
+        Adjust or reset scores on the home screen. Keep the game open and your volume up to hear
+        the buzzer.
       </p>
       <button type="button" class="button primary close-dialog">Got it</button>
       <p class="microcopy">
