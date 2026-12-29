@@ -12,6 +12,8 @@ Guessperation is a pass-the-phone party game built with HTML, CSS and JavaScript
 2. Explain the big word. Guessed it? Tap the card, then pass the phone. Stuck? Tap **Skip** and keep the phone. Both actions draw a new word without changing the score or restarting the timer.
 3. A random timer ends the round. Award a point to either team or just start the next round. The game does not assign sides, enforce clue rules, or impose player counts.
 
+The home scoreboard has **−** and **+** controls and **Reset scores**. Confirm to clear both totals without losing names, settings or words. **Undo** reverses the last change until you start a round or reload. Turning off **Keep score** hides the scoreboard without clearing it.
+
 The default timer is a hidden 45–90 seconds, sampled afresh every round. Quick is 30–60 seconds; Relaxed is 75–120. Ticking gets faster near the end. Optional settings include visible countdown, sound, supported-device vibration, supported-browser wake lock, categories, team names and scorekeeping.
 
 The word bag shuffles without repeats until the selected deck is exhausted. Its remaining words, settings and scores are saved locally when the browser allows storage. There is a small accidental-double-tap guard. Pausing hides the word and freezes the timer; ending a paused round abandons it without scoring. Reloading abandons an active round but preserves the deck, settings and scores.

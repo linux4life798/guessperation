@@ -18,6 +18,7 @@ test('untrusted stored settings cannot introduce invalid values or HTML', () => 
   assert.deepEqual(s.teamNames, ['Team 1', 'x'.repeat(20)]);
   assert.deepEqual(normalizeScores([NaN, -9]), [0, 0]);
   assert.deepEqual(normalizeScores([3, 8]), [3, 8]);
+  assert.deepEqual(normalizeScores([1000, 999]), [999, 999]);
   assert.deepEqual(normalizeScores([true, '8']), [0, 0]);
 });
 

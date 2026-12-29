@@ -24,9 +24,11 @@ export function normalizeSettings(value) {
   };
 }
 
+export const MAX_SCORE = 999;
+
 export function normalizeScores(value) {
   return [0, 1].map((i) =>
-    Number.isSafeInteger(value?.[i]) ? Math.max(0, Math.min(999, value[i])) : 0
+    Number.isSafeInteger(value?.[i]) ? Math.max(0, Math.min(MAX_SCORE, value[i])) : 0
   );
 }
 

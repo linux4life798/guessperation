@@ -1,5 +1,6 @@
 import {
   PRESETS,
+  MAX_SCORE,
   WordBag,
   RoundClock,
   normalizeSettings,
@@ -120,14 +121,18 @@ function renderScores() {
   document.querySelectorAll('[data-score]').forEach((el) => {
     el.textContent = scores[Number(el.dataset.score)];
   });
-  document.querySelectorAll('[data-home-score]').forEach((el) => {
-    const team = Number(el.dataset.homeScore);
+  document.querySelectorAll('.score-row').forEach((row, team) => {
     const unit = scores[team] === 1 ? 'point' : 'points';
-    el.setAttribute('aria-label', `${settings.teamNames[team]}, ${scores[team]} ${unit}. Add one point.`);
+    const total = `${settings.teamNames[team]}, ${scores[team]} ${unit}`;
+    row.querySelectorAll('[data-step]').forEach((button) => {
+      const add = button.dataset.step === '1';
+      button.disabled = add ? scores[team] === MAX_SCORE : scores[team] === 0;
+      button.setAttribute('aria-label', `${total}. ${add ? 'Add' : 'Subtract'} one point.`);
+    });
   });
   document.querySelectorAll('[data-award]').forEach((el) => {
     const team = Number(el.dataset.award);
-    el.disabled = awardTeam !== null;
+    el.disabled = awardTeam !== null || scores[team] === MAX_SCORE;
     el.classList.toggle('awarded', awardTeam === team);
     el.querySelector('strong').textContent = awardTeam === team ? '✓' : '+1';
     el.setAttribute('aria-label', `Give one point to ${settings.teamNames[team]}`);
@@ -142,11 +147,6 @@ function renderScores() {
   $('undo-home').hidden = homeUndo === null;
   $('home-scores').hidden = !settings.scoring;
   $('award-panel').hidden = !settings.scoring;
-  [0, 1].forEach((i) => {
-    const b = $(i === 0 ? 'subtract-one' : 'subtract-two');
-    b.textContent = `${settings.teamNames[i]} −1`;
-    b.disabled = scores[i] === 0;
-  });
   $('reset-scores').disabled = scores.every((value) => value === 0);
 }
 
@@ -308,14 +308,16 @@ function openSettings() {
     form.elements[key].checked = settings[key];
   form.elements.teamOne.value = settings.teamNames[0];
   form.elements.teamTwo.value = settings.teamNames[1];
-  renderScores();
+  $('team-fields').hidden = !settings.scoring;
   $('settings-dialog').showModal();
 }
 
 function adjustHomeScore(team, change) {
-  if (screen !== 'home') return;
+  if (screen !== 'home' || !settings.scoring) return;
+  const next = scores[team] + change;
+  if (next < 0 || next > MAX_SCORE) return;
   homeUndo = [...scores];
-  scores[team] = Math.max(0, Math.min(999, scores[team] + change));
+  scores[team] = next;
   save('scores', scores);
   renderScores();
 }
@@ -392,13 +394,14 @@ $('settings-form').addEventListener('submit', (event) => {
   renderHome();
   $('settings-dialog').close();
 });
-document
-  .querySelectorAll('[data-home-score]')
-  .forEach((button) =>
-    button.addEventListener('click', () => adjustHomeScore(Number(button.dataset.homeScore), 1))
-  );
-$('subtract-one').addEventListener('click', () => adjustHomeScore(0, -1));
-$('subtract-two').addEventListener('click', () => adjustHomeScore(1, -1));
+$('setting-scoring').addEventListener('change', (event) => {
+  $('team-fields').hidden = !event.target.checked;
+});
+document.querySelectorAll('.score-row').forEach((row, team) => {
+  row.querySelectorAll('[data-step]').forEach((button) => {
+    button.addEventListener('click', () => adjustHomeScore(team, Number(button.dataset.step)));
+  });
+});
 $('undo-home').addEventListener('click', () => {
   if (!homeUndo) return;
   scores = homeUndo;
@@ -412,15 +415,17 @@ $('reset-scores').addEventListener('click', () => {
     scores = [0, 0];
     save('scores', scores);
     renderScores();
-    toast('Fresh scoreboard.');
+    $('undo-home').focus({ preventScroll: true });
   }
 });
 document.querySelectorAll('[data-award]').forEach((button) =>
   button.addEventListener('click', () => {
     if (screen !== 'end' || awardTeam !== null || !settings.scoring) return;
-    awardTeam = Number(button.dataset.award);
+    const team = Number(button.dataset.award);
+    if (scores[team] === MAX_SCORE) return;
+    awardTeam = team;
     awardBefore = [...scores];
-    scores[awardTeam] = Math.min(999, scores[awardTeam] + 1);
+    scores[team]++;
     save('scores', scores);
     renderScores();
     vibrate(25);

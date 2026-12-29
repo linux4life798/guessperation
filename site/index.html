@@ -105,35 +105,23 @@
           </div>
           <section class="scoreboard" id="home-scores" aria-label="Optional scorekeeping">
             <div class="section-label">
-              <span>
-                KEEP SCORE
-                <span class="optional">IF YOU LIKE</span>
-              </span>
-              <button class="text-button small" id="undo-home" type="button" hidden>Undo</button>
+              <span>SCORES</span>
+              <button class="text-button" id="undo-home" type="button" hidden>Undo</button>
+              <button class="text-button" id="reset-scores" type="button" disabled>Reset scores</button>
             </div>
-            <div class="score-grid">
-              <button
-                type="button"
-                class="score-card team-one"
-                data-home-score="0"
-                aria-label="Add one point to Team 1"
-              >
-                <span class="team-dot"></span>
-                <span class="team-name" data-team-name="0">Team 1</span>
-                <strong data-score="0">0</strong>
-                <span class="plus">+</span>
-              </button>
-              <button
-                type="button"
-                class="score-card team-two"
-                data-home-score="1"
-                aria-label="Add one point to Team 2"
-              >
-                <span class="team-dot"></span>
-                <span class="team-name" data-team-name="1">Team 2</span>
-                <strong data-score="1">0</strong>
-                <span class="plus">+</span>
-              </button>
+            <div class="score-row team-one">
+              <span class="team-dot"></span>
+              <span class="team-name" data-team-name="0">Team 1</span>
+              <button type="button" data-step="-1" aria-label="Subtract one point from Team 1">−</button>
+              <strong data-score="0">0</strong>
+              <button type="button" data-step="1" aria-label="Add one point to Team 1">+</button>
+            </div>
+            <div class="score-row team-two">
+              <span class="team-dot"></span>
+              <span class="team-name" data-team-name="1">Team 2</span>
+              <button type="button" data-step="-1" aria-label="Subtract one point from Team 2">−</button>
+              <strong data-score="1">0</strong>
+              <button type="button" data-step="1" aria-label="Add one point to Team 2">+</button>
             </div>
           </section>
           <footer class="home-footer">
@@ -295,7 +283,7 @@
         </fieldset>
         <label class="toggle-row">
           <span>
-            <strong>Sound on</strong>
+            <strong>Sound</strong>
             <small>Ticking tension, then a proper buzzer.</small>
           </span>
           <input class="toggle" id="setting-sound" type="checkbox" name="sound" checked />
@@ -324,11 +312,11 @@
         <label class="toggle-row">
           <span>
             <strong>Keep score</strong>
-            <small>Optional. No rules, no automatic points.</small>
+            <small>Manual scoring. Turning it off keeps your scores.</small>
           </span>
           <input class="toggle" id="setting-scoring" type="checkbox" name="scoring" checked />
         </label>
-        <div class="team-fields">
+        <div id="team-fields" class="team-fields">
           <label class="field">
             First team
             <input
@@ -350,19 +338,9 @@
             />
           </label>
         </div>
-        <div class="score-adjustments">
-          <span class="field-help">Score corrections</span>
-          <div>
-            <button id="subtract-one" type="button" class="text-button small">Team 1 −1</button>
-            <button id="subtract-two" type="button" class="text-button small">Team 2 −1</button>
-          </div>
-        </div>
-        <button type="button" id="reset-scores" class="text-button reset-button">
-          Reset both scores
-        </button>
         <div class="dialog-save">
           <button type="submit" class="button primary">
-            All set
+            Save settings
             <span aria-hidden="true">✓</span>
           </button>
         </div>
@@ -403,7 +381,7 @@
             <strong>Don’t get caught.</strong>
             <p>
               The buzzer ends the round. Award a point however your group likes, or don’t keep score
-              at all.
+              at all. Adjust or reset scores on the home screen.
             </p>
           </div>
         </li>
