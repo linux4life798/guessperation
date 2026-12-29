@@ -173,7 +173,7 @@ function drawWord() {
   currentWord = bag.next();
   $('word-text').textContent = currentWord;
   $('word-text').classList.toggle('long', currentWord.length > 18);
-  $('word-card').setAttribute('aria-label', `${currentWord}. Tap for the next word.`);
+  $('word-card').setAttribute('aria-label', `${currentWord}. Guessed it? Tap, then pass.`);
   $('word-card').classList.remove('bump');
   void $('word-card').offsetWidth;
   $('word-card').classList.add('bump');
@@ -333,6 +333,7 @@ $('end-screen').addEventListener(
 $('start-round').addEventListener('click', startRound);
 $('next-round').addEventListener('click', startRound);
 $('word-card').addEventListener('click', nextWord);
+$('skip-word').addEventListener('click', nextWord);
 $('pause-round').addEventListener('click', pauseRound);
 $('resume-round').addEventListener('click', resumeRound);
 $('end-round').addEventListener('click', goHome);

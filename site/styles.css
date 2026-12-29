@@ -509,9 +509,9 @@ body[data-state='paused'] .app-shell {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  font-size: 10px;
-  color: #637057;
-  font-weight: 550;
+  font-size: 14px;
+  color: #45543f;
+  font-weight: 650;
   line-height: 1.4;
 }
 .word-tap-hint svg {
@@ -527,17 +527,19 @@ body[data-state='paused'] .app-shell {
   min-height: 90px;
   padding-top: 17px;
 }
-.play-bottom > p {
-  font-size: 11px;
-  line-height: 1.6;
-  color: var(--muted);
-  max-width: 180px;
+#skip-word {
+  flex: 1;
+  color: var(--lime);
+}
+#skip-word svg {
+  width: 18px;
+  height: 18px;
 }
 .compact {
   width: auto;
   min-height: 44px;
-  padding: 10px 14px;
-  font-size: 12px;
+  padding: 10px 18px;
+  font-size: 14px;
   flex: none;
 }
 .word-card.bump .word-text {
@@ -1028,13 +1030,6 @@ body:has(dialog[open]) {
   .word-card {
     padding: 35px;
   }
-  .word-tap-hint {
-    font-size: 12px;
-  }
-  .play-bottom > p {
-    max-width: none;
-    font-size: 12px;
-  }
   .end-screen {
     padding-top: 28px;
   }
@@ -1063,10 +1058,6 @@ body:has(dialog[open]) {
   }
   .word-card {
     padding: 24px 14px;
-  }
-  .word-tap-hint {
-    font-size: 9px;
-    gap: 4px;
   }
   .score-card {
     padding: 12px 9px;
@@ -1156,7 +1147,7 @@ body:has(dialog[open]) {
     font-size: 39px;
   }
   .word-tap-hint {
-    font-size: 9px;
+    font-size: 12px;
   }
   .word-tap-hint svg {
     height: 14px;
@@ -1168,9 +1159,6 @@ body:has(dialog[open]) {
   .play-bottom {
     min-height: 56px;
     padding-top: 8px;
-  }
-  .play-bottom > p {
-    max-width: none;
   }
   .play-screen {
     padding-bottom: 9px;

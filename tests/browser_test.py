@@ -103,10 +103,21 @@ with sync_playwright() as p:
         page.locator('#start-round').tap()
         expect(page.locator('#play-screen')).to_be_visible()
         expect(page.locator('#timer-text')).to_have_text('Clock’s ticking')
-        expect(page.locator('.play-bottom p')).to_contain_text('Tap, then pass')
+        skip = page.get_by_role('button', name='Skip', exact=True)
+        expect(skip).to_be_visible()
+        expect(page.locator('#word-card')).to_contain_text('Tap, then pass')
         expect(page.locator('#open-settings')).to_be_hidden()
         first = page.locator('#word-text').inner_text()
         seen = {first}
+        for action in (skip.tap, lambda: skip.press('Enter')):
+            page.clock.fast_forward(250)
+            action()
+            word = page.locator('#word-text').inner_text()
+            assert word not in seen, word
+            seen.add(word)
+        expect(page.locator('#round-label')).to_have_text('ROUND 1')
+        assert page.evaluate("localStorage.getItem('guessperation.v1.scores')") is None
+        passed('Visible Skip works by touch and keyboard without awarding points')
         for _ in range(20):
             page.clock.fast_forward(250)
             page.locator('#word-card').tap()
@@ -119,12 +130,13 @@ with sync_playwright() as p:
         assert page.evaluate('window.__audioEvents.length') > 0
         passed('Real Web Audio oscillators start after user interaction')
 
-        # A synchronous double-click must consume just one prompt.
-        page.clock.fast_forward(250)
-        before = page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.general')).remaining.length")
-        page.locator('#word-card').evaluate('(e) => { e.click(); e.click(); }')
-        after = page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.general')).remaining.length")
-        assert before - after == 1
+        # Debounce the card itself and a quick switch from Skip to the card.
+        for target in (page.locator('#word-card'), skip):
+            page.clock.fast_forward(250)
+            before = page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.general')).remaining.length")
+            target.evaluate('e => { e.click(); document.getElementById("word-card").click(); }')
+            after = page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.general')).remaining.length")
+            assert before - after == 1
         passed('Accidental double-tap advances only once')
 
         paused_word = page.locator('#word-text').inner_text()
@@ -234,7 +246,11 @@ with sync_playwright() as p:
         expect(page.locator('#pace-summary')).to_have_text('Surprise timer · 30–60 seconds')
         page.locator('#start-round').tap()
         expect(page.locator('#timer-text')).to_have_text(re.compile(r'\d+ sec left'))
-        page.clock.fast_forward(65000)
+        # Skipping late in a round must not buy another 30–60 seconds.
+        remaining = int(page.locator('#timer-text').inner_text().split()[0])
+        page.clock.fast_forward((remaining - 3) * 1000)
+        skip.tap()
+        page.clock.fast_forward(3500)
         expect(page.locator('#end-screen')).to_be_visible()
         expect(page.locator('#award-panel')).to_be_hidden()
         page.locator('#next-round').tap()
@@ -258,6 +274,7 @@ with sync_playwright() as p:
 
         page.locator('#open-help').tap()
         expect(page.locator('#help-dialog')).to_be_visible()
+        expect(page.locator('#help-dialog')).to_contain_text('Tap Skip')
         page.keyboard.press('Escape')
         expect(page.locator('#help-dialog')).to_be_hidden()
         page.locator('#open-settings').tap()

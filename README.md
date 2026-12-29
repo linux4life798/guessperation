@@ -9,7 +9,7 @@ Guessperation is a pass-the-phone party game built with HTML, CSS and JavaScript
 ## Play
 
 1. [Open Guessperation](https://linux4life798.github.io/guessperation/) and tap **Play**. General is selected by default.
-2. Explain the big word. Tap anywhere on the card for another word—whether it was guessed or you simply want to skip. Pass the phone however your group likes.
+2. Explain the big word. Guessed it? Tap the card, then pass the phone. Stuck? Tap **Skip** and keep the phone. Both actions draw a new word without changing the score or restarting the timer.
 3. A random timer ends the round. Award a point to either team or just start the next round. The game does not assign sides, enforce clue rules, or impose player counts.
 
 The default timer is a hidden 45–90 seconds, sampled afresh every round. Quick is 30–60 seconds; Relaxed is 75–120. Ticking gets faster near the end. Optional settings include visible countdown, sound, supported-device vibration, supported-browser wake lock, categories, team names and scorekeeping.
@@ -64,7 +64,7 @@ python3 -m venv .venv
 
 Keep the local server running while you test. The test uses Chrome or Chromium on your PATH, or a Playwright-installed Chromium. Pass `--chrome /path/to/browser` to select an executable. It runs in a temporary profile. Keep test output outside `site/`.
 
-Tests cover shuffled decks, storage normalization, deadline/pause behavior, tap-to-skip, timer expiry, manual scoring/undo, settings persistence, category switching, mobile portrait/landscape layouts, error recovery, keyboard input and an offline reload. Browser tests use controlled time in an isolated browser profile, not production-only test hooks. Evidence screenshots and a JSON result are written to the chosen output directory.
+Tests cover shuffled decks, storage normalization, deadline/pause behavior, card taps and skips, timer expiry, manual scoring/undo, settings persistence, category switching, mobile portrait/landscape layouts, error recovery, keyboard input and an offline reload. Browser tests use controlled time in an isolated browser profile, not production-only test hooks. Evidence screenshots and a JSON result are written to the chosen output directory.
 
 ## Files
 

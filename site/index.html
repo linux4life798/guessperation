@@ -162,11 +162,14 @@
                   d="M9 13V5a2 2 0 0 1 4 0v7l2-2 5 3v5a3 3 0 0 1-3 3h-5l-7-8a2 2 0 0 1 3-2l1 2Z"
                 />
               </svg>
-              Tap anywhere here for the next word
+              Guessed it? Tap, then pass.
             </span>
           </button>
           <div class="play-bottom">
-            <p>Guessed it? Tap, then pass. Stuck? Tap to skip.</p>
+            <button type="button" id="skip-word" class="button secondary compact">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l10 7-10 7zM19 5v14" /></svg>
+              Skip
+            </button>
             <button type="button" id="pause-round" class="button secondary compact">
               <span aria-hidden="true">Ⅱ</span>
               Pause
@@ -389,8 +392,8 @@
           <div>
             <strong>Got it? Pass the phone.</strong>
             <p>
-              When they guess it, tap for a new word and pass the phone. Stuck? Tap to skip.
-              No penalty.
+              When they guess it, tap the card, then pass the phone. Stuck? Tap Skip for a new
+              word and keep the phone. No penalty. The timer keeps running.
             </p>
           </div>
         </li>
