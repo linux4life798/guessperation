@@ -311,6 +311,7 @@ function openSettings() {
   form.elements.teamTwo.value = settings.teamNames[1];
   $('team-fields').hidden = !settings.scoring;
   $('settings-dialog').showModal();
+  form.scrollTop = 0;
 }
 
 function adjustHomeScore(team, change) {
@@ -388,6 +389,10 @@ $('sound-toggle').addEventListener('click', () => {
 });
 $('open-settings').addEventListener('click', openSettings);
 $('deck-button').addEventListener('click', openSettings);
+// The on-screen keyboard can shrink the form after the name field gets focus.
+window.addEventListener('resize', () => {
+  document.querySelector('#team-fields input:focus')?.scrollIntoView({ block: 'nearest' });
+});
 $('open-help').addEventListener('click', () => {
   const guide = $('help-dialog');
   guide.showModal();
@@ -396,19 +401,20 @@ $('open-help').addEventListener('click', () => {
 document
   .querySelectorAll('.close-dialog')
   .forEach((button) => button.addEventListener('click', () => button.closest('dialog').close()));
-document.querySelectorAll('dialog').forEach((dialog) =>
-  dialog.addEventListener('click', (event) => {
-    if (event.target !== dialog) return;
-    const r = dialog.getBoundingClientRect();
-    if (
-      event.clientX < r.left ||
-      event.clientX > r.right ||
-      event.clientY < r.top ||
-      event.clientY > r.bottom
-    )
-      dialog.close();
-  })
-);
+// Only Help dismisses on an outside tap. Settings may contain unsaved edits.
+$('help-dialog').addEventListener('click', (event) => {
+  const dialog = event.currentTarget;
+  if (event.target !== dialog) return;
+  const r = dialog.getBoundingClientRect();
+  if (
+    event.clientX < r.left ||
+    event.clientX > r.right ||
+    event.clientY < r.top ||
+    event.clientY > r.bottom
+  ) {
+    dialog.close();
+  }
+});
 $('settings-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="theme-color" content="#19251f" />
     <meta
       name="description"
@@ -245,21 +248,12 @@
 
     <dialog id="settings-dialog" aria-labelledby="settings-heading">
       <form id="settings-form">
-        <div class="dialog-heading">
-          <div>
-            <p class="eyebrow">MAKE IT YOURS</p>
-            <h2 id="settings-heading">Settings</h2>
-          </div>
-          <button type="button" class="icon-button close-dialog" aria-label="Close settings">
-            ×
-          </button>
-        </div>
+        <h2 id="settings-heading" tabindex="-1" autofocus>Settings</h2>
         <label class="field">
           Word mix
           <select id="category-select" name="category">
             <option value="general">General — a bit of everything</option>
           </select>
-          <span class="field-help">General is the good stuff, all mixed together.</span>
         </label>
         <fieldset class="pace-field">
           <legend>Surprise timer</legend>
@@ -345,13 +339,11 @@
             />
           </label>
         </div>
-        <div class="dialog-save">
-          <button type="submit" class="button primary">
-            Save settings
-            <span aria-hidden="true">✓</span>
-          </button>
-        </div>
       </form>
+      <div class="settings-actions">
+        <button type="button" class="text-button close-dialog">Cancel</button>
+        <button type="submit" form="settings-form" class="button primary">Save settings</button>
+      </div>
     </dialog>
     <dialog id="help-dialog" aria-labelledby="help-heading">
       <div class="dialog-heading">

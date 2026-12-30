@@ -756,6 +756,7 @@ dialog::backdrop {
   font-size: 9px;
   margin-bottom: 8px;
 }
+#settings-heading,
 .dialog-heading h2 {
   font-size: 27px;
   letter-spacing: -1px;
@@ -767,10 +768,45 @@ dialog::backdrop {
   height: 38px;
   min-width: 38px;
 }
+/* Only the form scrolls. Its actions stay in a separate row, never over an input. */
+#settings-dialog[open] {
+  --gutter: clamp(16px, 5.4vw, 26px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+#settings-form {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  padding: 18px var(--gutter);
+}
+#settings-heading {
+  margin-bottom: 16px;
+}
+.settings-actions {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 12px var(--gutter) max(12px, env(safe-area-inset-bottom));
+}
+.settings-actions .text-button {
+  min-width: 72px;
+  font-size: 15px;
+}
+.settings-actions .primary {
+  flex: 1;
+  justify-content: center;
+  min-height: 50px;
+  padding: 11px 12px;
+}
 .field {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   font-size: 12px;
   font-weight: 650;
 }
@@ -797,13 +833,14 @@ dialog::backdrop {
 
 .pace-field {
   border: 0;
-  margin: 25px 0 12px;
+  margin: 18px 0 5px;
   padding: 0;
+  min-width: 0;
 }
 .pace-field legend {
   font-size: 12px;
   font-weight: 650;
-  margin-bottom: 12px;
+  margin-bottom: 9px;
 }
 .pace-options {
   display: grid;
@@ -858,14 +895,14 @@ dialog::backdrop {
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  padding: 17px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--border);
   cursor: pointer;
 }
 .toggle-row > span {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 .toggle-row strong {
   font-size: 12px;
@@ -914,13 +951,35 @@ dialog::backdrop {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin: 23px 0 10px;
+  margin-top: 16px;
 }
 .team-fields .field {
   min-width: 0;
 }
-.dialog-save {
-  margin-top: 20px;
+@media (max-height: 480px) {
+  #settings-form {
+    padding-block: 12px;
+  }
+  #settings-heading {
+    font-size: 22px;
+    margin-bottom: 8px;
+  }
+  .pace-field {
+    margin-top: 12px;
+  }
+  .pace-options span {
+    padding-block: 9px;
+  }
+  .pace-field .field-help {
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+  .settings-actions {
+    padding-block: 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .settings-actions .primary {
+    min-height: 44px;
+  }
 }
 /* Teach the two passing routes together, using team numbers and shapes as well as color. */
 #help-dialog {

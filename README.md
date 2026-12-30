@@ -20,6 +20,8 @@ These are suggested rules. The game doesn’t track players or turns, and scorin
 
 The home scoreboard has **−** and **+** controls and **Reset scores**. Confirm to clear both totals without losing names, settings or words. **Undo** reverses the last change until you start a round or reload. Turning off **Keep score** hides the scoreboard without clearing it.
 
+Tap the sliders or the word mix to open **Settings**. The options scroll, but **Cancel** and **Save settings** stay in view. Save applies your changes. Cancel or Escape discards them. Tapping outside leaves your edits open.
+
 The default timer is a hidden 45–90 seconds, sampled afresh every round. Quick is 30–60 seconds; Relaxed is 75–120. Ticking gets faster near the end. Optional settings include visible countdown, sound, supported-device vibration, supported-browser wake lock, categories, team names and scorekeeping.
 
 The word bag shuffles without repeats until the selected deck is exhausted. Its remaining words, settings and scores are saved locally when the browser allows storage. A quick repeat tap at the same spot won’t activate a new screen’s controls. Pausing hides the word and freezes the timer; ending a paused round abandons it without scoring. Reloading abandons an active round but preserves the deck, settings and scores.
