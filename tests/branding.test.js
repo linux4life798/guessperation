@@ -10,6 +10,9 @@ const tagline = 'The faster it ticks, the worse the clues get.';
 
 test('the browser, install prompt and project agree on the game name', () => {
   assert.equal(pkg.name, 'guessperation');
+  assert.equal(pkg.license, 'Apache-2.0');
+  assert.ok(read('README.md').includes(`(${pkg.homepage})`));
+  assert.ok(read('README.md').includes('(LICENSE)'));
   assert.equal(manifest.name, 'Guessperation');
   assert.equal(manifest.short_name, manifest.name);
   assert.match(html, /<title>Guessperation[ —]/);

@@ -7,18 +7,19 @@ import {
   normalizeScores,
   durationFor,
   wordsFor,
+  cleanWords,
 } from './core.js';
 import { Sounds } from './sound.js';
-import { readStored, saveStored } from './storage.js';
+import { hasUnsaved, readStored, saveStored, storedChanged } from './storage.js';
 
 const $ = (id) => document.getElementById(id);
-let storageWarningShown = false;
-
 function save(key, value) {
-  if (!saveStored(key, value) && !storageWarningShown) {
-    storageWarningShown = true;
-    toast('Playing is fine, but this browser couldn’t save your progress.');
-  }
+  saveStored(key, value);
+  showSaveStatus();
+}
+
+function showSaveStatus() {
+  $('save-warning').hidden = $('save-status').hidden = !hasUnsaved();
 }
 
 let settings = normalizeSettings(readStored('settings'));
@@ -28,8 +29,7 @@ let bag = null;
 let roundNumber = 0;
 let currentWord = '';
 let awardTeam = null;
-let awardBefore = null;
-let homeUndo = null;
+let scoreUndo = null;
 let screen = 'home';
 let loop = null;
 let lastTap = -Infinity;
@@ -37,18 +37,8 @@ let ignoreEndTapsUntil = 0;
 let nextTickAt = 0;
 let wakeLock = null;
 let wakeRequest = false;
-let toastTimeout;
 const clock = new RoundClock();
 const sounds = new Sounds(() => settings.sound);
-
-function toast(message) {
-  clearTimeout(toastTimeout);
-  $('toast').textContent = message;
-  $('toast').hidden = false;
-  toastTimeout = setTimeout(() => {
-    $('toast').hidden = true;
-  }, 3200);
-}
 
 function vibrate(pattern) {
   if (settings.haptics && navigator.vibrate) {
@@ -114,16 +104,31 @@ function categoryName() {
   return bank?.categories.find((item) => item.id === settings.category)?.name || 'General';
 }
 
+// The totals belong to the browser, not to a particular open tab. Never undo
+// a change on top of a newer score or rely on a sleeping tab receiving events.
+function refreshScores() {
+  if (!storedChanged('scores')) return false;
+  scores = normalizeScores(readStored('scores'));
+  scoreUndo = null;
+  renderScores();
+  return true;
+}
+
 function renderScores() {
+  const [first, second] = settings.teamNames;
+  const sameName = first.toLowerCase() === second.toLowerCase();
+  const names = sameName
+    ? [`Team 1: ${first}`, `Team 2: ${second}`]
+    : settings.teamNames;
   document.querySelectorAll('[data-team-name]').forEach((el) => {
-    el.textContent = settings.teamNames[Number(el.dataset.teamName)];
+    el.textContent = names[Number(el.dataset.teamName)];
   });
   document.querySelectorAll('[data-score]').forEach((el) => {
     el.textContent = scores[Number(el.dataset.score)];
   });
   document.querySelectorAll('.score-row').forEach((row, team) => {
     const unit = scores[team] === 1 ? 'point' : 'points';
-    const total = `${settings.teamNames[team]}, ${scores[team]} ${unit}`;
+    const total = `${names[team]}, ${scores[team]} ${unit}`;
     row.querySelectorAll('[data-step]').forEach((button) => {
       const add = button.dataset.step === '1';
       button.disabled = add ? scores[team] === MAX_SCORE : scores[team] === 0;
@@ -135,16 +140,17 @@ function renderScores() {
     el.disabled = awardTeam !== null || scores[team] === MAX_SCORE;
     el.classList.toggle('awarded', awardTeam === team);
     el.querySelector('strong').textContent = awardTeam === team ? '✓' : '+1';
-    el.setAttribute('aria-label', `Give one point to ${settings.teamNames[team]}`);
+    el.setAttribute('aria-label', `Give one point to ${names[team]}`);
   });
+  const shortNames = sameName ? ['Team 1', 'Team 2'] : names;
   $('end-scores').textContent =
-    `${settings.teamNames[0]}: ${scores[0]} · ${settings.teamNames[1]}: ${scores[1]}`;
+    `${shortNames[0]}: ${scores[0]} · ${shortNames[1]}: ${scores[1]}`;
   $('award-prompt').textContent =
     awardTeam === null
       ? 'Give the other team a point (optional)'
-      : `A point for ${settings.teamNames[awardTeam]}.`;
-  $('undo-award').hidden = awardTeam === null;
-  $('undo-home').hidden = homeUndo === null;
+      : `A point for ${shortNames[awardTeam]}.`;
+  $('undo-award').hidden = awardTeam === null || !scoreUndo;
+  $('undo-home').hidden = scoreUndo === null;
   $('home-scores').hidden = !settings.scoring;
   $('award-panel').hidden = !settings.scoring;
   $('back-home').textContent = settings.scoring ? 'Home & scores' : 'Back home';
@@ -152,47 +158,74 @@ function renderScores() {
 }
 
 function renderHome() {
-  $('deck-name').textContent = categoryName();
-  $('deck-count').textContent = bank
-    ? `${wordsFor(bank, settings.category).length.toLocaleString()} words & phrases`
+  const name = categoryName();
+  $('deck-name').textContent = name;
+  $('deck-button').setAttribute('aria-label', `Word mix: ${name}. Open settings`);
+  $('deck-count').textContent = bag
+    ? `${bag.words.length.toLocaleString()} words & phrases`
     : 'Loading words…';
   const preset = PRESETS[settings.pace];
-  $('pace-summary').textContent = `Surprise timer · ${preset.min}–${preset.max} seconds`;
+  $('timer-status').classList.toggle('countdown', settings.showCountdown);
+  const mode = settings.showCountdown ? 'Countdown' : 'Surprise timer';
+  $('pace-summary').textContent = `${mode} · ${preset.min}–${preset.max} seconds`;
   syncSound();
+  showSaveStatus();
   renderScores();
 }
 
+function deckKey() {
+  return `deck.${settings.category}`;
+}
+
 function rebuildBag() {
-  bag = new WordBag(
-    wordsFor(bank, settings.category),
-    Math.random,
-    readStored(`deck.${settings.category}`)
-  );
+  bag = new WordBag(wordsFor(bank, settings.category), Math.random, readStored(deckKey()));
+}
+
+function applySettings(next) {
+  if (!bank.categories.some((item) => item.id === next.category)) next.category = 'general';
+  const changed = !bag || next.category !== settings.category;
+  settings = next;
+  if (changed) rebuildBag();
+  if (!settings.sound) sounds.stop();
+  renderHome();
+}
+
+function refreshStored() {
+  refreshScores();
+  if (bank && screen === 'home' && !$('settings-dialog').open && storedChanged('settings')) {
+    applySettings(normalizeSettings(readStored('settings')));
+  }
 }
 
 function drawWord() {
-  currentWord = bag.next();
+  if (storedChanged(deckKey())) rebuildBag();
+  currentWord = bag.next(currentWord);
   $('word-text').textContent = currentWord;
   $('word-text').classList.toggle('long', currentWord.length > 18);
   $('word-card').setAttribute('aria-label', `${currentWord}. Guessed it? Tap, then pass.`);
   $('word-card').classList.remove('bump');
   void $('word-card').offsetWidth;
   $('word-card').classList.add('bump');
-  save(`deck.${settings.category}`, bag.snapshot());
+  save(deckKey(), bag.snapshot());
 }
 
 // Share a single tempo between the pulsing dot and audible tick.
 function tickInterval(remaining) {
-  return remaining <= 10000 ? 260 : remaining <= 25000 ? 500 : 900;
+  return remaining <= 10000 ? 300 : remaining <= 25000 ? 500 : 900;
 }
 
 function renderTimer() {
   const remaining = clock.remaining();
-  $('timer-text').textContent = settings.showCountdown
-    ? `${Math.ceil(remaining / 1000)} sec left`
-    : 'Clock’s ticking';
   const beat = tickInterval(remaining);
-  $('timer-status').style.setProperty('--beat', `${beat}ms`);
+  const text = settings.showCountdown
+    ? `${Math.ceil(remaining / 1000)} sec left`
+    : beat === 300 && !settings.sound ? 'Hurry!' : 'Clock’s ticking';
+  if ($('timer-text').textContent !== text) $('timer-text').textContent = text;
+  const pill = $('timer-status');
+  if (pill.style.getPropertyValue('--beat') !== `${beat}ms`) {
+    pill.style.setProperty('--beat', `${beat}ms`);
+    pill.classList.toggle('urgent', beat === 300);
+  }
 }
 
 function stopLoop() {
@@ -210,8 +243,9 @@ function update() {
   const now = Date.now();
   if (now >= nextTickAt) {
     const remaining = clock.remaining();
-    if (!document.hidden) sounds.tick(remaining <= 10000);
-    nextTickAt = now + tickInterval(remaining);
+    const beat = tickInterval(remaining);
+    if (!document.hidden) sounds.tick(beat === 300);
+    nextTickAt = now + beat;
   }
 }
 
@@ -226,8 +260,7 @@ function startRound() {
   sounds.stop();
   vibrate(0);
   awardTeam = null;
-  awardBefore = null;
-  homeUndo = null;
+  scoreUndo = null;
   roundNumber++;
   clock.start(durationFor(settings.pace));
   nextTickAt = Date.now() + 700;
@@ -256,6 +289,7 @@ function nextWord() {
 function finishRound() {
   stopLoop();
   releaseWakeLock();
+  refreshScores();
   $('last-word-text').textContent = currentWord;
   renderScores();
   ignoreEndTapsUntil = performance.now() + 800;
@@ -296,12 +330,15 @@ function goHome() {
   sounds.stop();
   vibrate(0);
   releaseWakeLock();
-  renderHome();
+  awardTeam = null;
   showScreen('home', 'start-round');
+  refreshStored();
+  renderHome();
 }
 
 function openSettings() {
   if (screen !== 'home') return;
+  refreshStored();
   const form = $('settings-form');
   form.elements.category.value = settings.category;
   form.elements.pace.value = settings.pace;
@@ -316,9 +353,10 @@ function openSettings() {
 
 function adjustHomeScore(team, change) {
   if (screen !== 'home' || !settings.scoring) return;
+  refreshScores();
   const next = scores[team] + change;
   if (next < 0 || next > MAX_SCORE) return;
-  homeUndo = [...scores];
+  scoreUndo = [...scores];
   scores[team] = next;
   save('scores', scores);
   renderScores();
@@ -351,13 +389,14 @@ document.addEventListener('click', guardRepeatPress, true);
 
 // The buzzer can change screens without any preceding tap.
 // Leave keyboard and assistive activations (detail === 0) available immediately.
-$('end-screen').addEventListener(
-  'click',
-  (event) => {
-    if (event.detail > 0 && performance.now() < ignoreEndTapsUntil) event.stopPropagation();
-  },
-  { capture: true }
-);
+function guardBuzzer(event) {
+  if (event.detail > 0 && performance.now() < ignoreEndTapsUntil) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+$('end-screen').addEventListener('mousedown', guardBuzzer, true);
+$('end-screen').addEventListener('click', guardBuzzer, true);
 
 $('start-round').addEventListener('click', startRound);
 $('next-round').addEventListener('click', startRound);
@@ -373,12 +412,8 @@ $('back-home').addEventListener('click', () => {
     $('home-scores').scrollIntoView({ block: 'nearest' });
   }
 });
-document.querySelector('.brand').addEventListener('click', (event) => {
-  event.preventDefault();
-  if (clock.state === 'running') pauseRound();
-  else if (screen === 'end') goHome();
-});
 $('sound-toggle').addEventListener('click', () => {
+  refreshStored();
   settings.sound = !settings.sound;
   if (settings.sound) {
     sounds.unlock();
@@ -388,7 +423,11 @@ $('sound-toggle').addEventListener('click', () => {
   syncSound();
 });
 $('open-settings').addEventListener('click', openSettings);
-$('deck-button').addEventListener('click', openSettings);
+$('deck-button').addEventListener('click', () => {
+  openSettings();
+  $('category-select').focus({ preventScroll: true });
+});
+$('settings-dialog').addEventListener('close', refreshStored);
 // The on-screen keyboard can shrink the form after the name field gets focus.
 window.addEventListener('resize', () => {
   document.querySelector('#team-fields input:focus')?.scrollIntoView({ block: 'nearest' });
@@ -418,8 +457,7 @@ $('help-dialog').addEventListener('click', (event) => {
 $('settings-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.currentTarget;
-  const previousCategory = settings.category;
-  settings = normalizeSettings({
+  const next = normalizeSettings({
     category: form.elements.category.value,
     pace: form.elements.pace.value,
     sound: form.elements.sound.checked,
@@ -429,11 +467,9 @@ $('settings-form').addEventListener('submit', (event) => {
     scoring: form.elements.scoring.checked,
     teamNames: [form.elements.teamOne.value, form.elements.teamTwo.value],
   });
-  if (bank && previousCategory !== settings.category) rebuildBag();
-  if (!settings.sound) sounds.stop();
-  else sounds.unlock();
+  applySettings(next);
+  sounds.unlock();
   save('settings', settings);
-  renderHome();
   $('settings-dialog').close();
 });
 $('setting-scoring').addEventListener('change', (event) => {
@@ -441,67 +477,72 @@ $('setting-scoring').addEventListener('change', (event) => {
 });
 document.querySelectorAll('.score-row').forEach((row, team) => {
   row.querySelectorAll('[data-step]').forEach((button) => {
-    button.addEventListener('click', () => adjustHomeScore(team, Number(button.dataset.step)));
+    button.addEventListener('click', () => {
+      adjustHomeScore(team, Number(button.dataset.step));
+      if (button.disabled) $('home-scores').focus({ preventScroll: true });
+    });
   });
 });
-$('undo-home').addEventListener('click', () => {
-  if (!homeUndo) return;
-  scores = homeUndo;
-  homeUndo = null;
+function undoScore() {
+  if (refreshScores() || !scoreUndo) return;
+  const team = awardTeam;
+  scores = scoreUndo;
+  scoreUndo = null;
+  awardTeam = null;
   save('scores', scores);
   renderScores();
-});
+  if (team === null) $('home-scores').focus();
+  else document.querySelector(`[data-award="${team}"]`).focus();
+}
+$('undo-home').addEventListener('click', undoScore);
+$('undo-award').addEventListener('click', undoScore);
 $('reset-scores').addEventListener('click', () => {
-  if (window.confirm('Reset both scores to zero?')) {
-    homeUndo = [...scores];
-    scores = [0, 0];
-    save('scores', scores);
-    renderScores();
-    $('undo-home').focus({ preventScroll: true });
-  }
+  if (refreshScores() || !window.confirm('Reset both scores to zero?')) return;
+  if (refreshScores()) return; // The score may have changed during confirmation.
+  scoreUndo = scores;
+  scores = [0, 0];
+  save('scores', scores);
+  renderScores();
+  $('undo-home').focus({ preventScroll: true });
 });
 document.querySelectorAll('[data-award]').forEach((button) =>
   button.addEventListener('click', () => {
     if (screen !== 'end' || awardTeam !== null || !settings.scoring) return;
+    refreshScores();
     const team = Number(button.dataset.award);
     if (scores[team] === MAX_SCORE) return;
     awardTeam = team;
-    awardBefore = [...scores];
+    scoreUndo = [...scores];
     scores[team]++;
     save('scores', scores);
     renderScores();
+    $('undo-award').focus({ preventScroll: true });
     vibrate(25);
   })
 );
-$('undo-award').addEventListener('click', () => {
-  if (awardTeam === null || !awardBefore) return;
-  scores = awardBefore;
-  awardTeam = null;
-  awardBefore = null;
-  save('scores', scores);
-  renderScores();
-});
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && clock.state === 'running') {
     event.preventDefault();
     pauseRound();
   }
 });
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    sounds.stop();
-    releaseWakeLock();
-  } else if (clock.state === 'running') {
+function onReturn() {
+  if (document.hidden) return;
+  refreshStored();
+  if (screen === 'end') ignoreEndTapsUntil = performance.now() + 800;
+  if (clock.state === 'running') {
     sounds.unlock();
     update();
     acquireWakeLock();
   }
-});
-window.addEventListener('pageshow', () => {
-  if (clock.state === 'running') {
-    update();
-    acquireWakeLock();
-  }
+}
+window.addEventListener('storage', refreshStored);
+window.addEventListener('pageshow', onReturn);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    sounds.stop();
+    releaseWakeLock();
+  } else onReturn();
 });
 window.addEventListener('pagehide', () => {
   sounds.stop();
@@ -513,8 +554,19 @@ async function prepareOffline() {
   try {
     const registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
     const ready = await navigator.serviceWorker.ready;
-    if (ready.scope === registration.scope)
-      $('offline-status').textContent = 'Ready for offline play';
+    if (ready.scope !== registration.scope || !ready.active) return;
+    const channel = new MessageChannel();
+    // An older worker may not understand this check yet.
+    const complete = await new Promise((resolve) => {
+      const timeout = setTimeout(() => resolve(false), 4000);
+      channel.port1.onmessage = ({ data }) => {
+        clearTimeout(timeout);
+        resolve(data === true);
+      };
+      ready.active.postMessage('check-offline', [channel.port2]);
+    });
+    channel.port1.close();
+    $('offline-status').textContent = complete ? 'Ready for offline play' : 'Online only';
   } catch {
     /* Normal online play remains available if caching is blocked. */
   }
@@ -522,28 +574,26 @@ async function prepareOffline() {
 
 async function loadBank() {
   $('load-error').hidden = true;
+  $('deck-count').textContent = 'Loading words…';
   $('start-round').disabled = true;
   try {
     const response = await fetch('./words.json');
     if (!response.ok) throw new Error('Word bank unavailable');
     const loaded = await response.json();
-    if (!Array.isArray(loaded.categories) || !wordsFor(loaded).length)
-      throw new Error('Invalid word bank');
-    bank = loaded;
-    if (
-      settings.category !== 'general' &&
-      !bank.categories.some((item) => item.id === settings.category)
-    )
-      settings.category = 'general';
-    const options = bank.categories.map(
-      (item) => new Option(`${item.name} · ${wordsFor(bank, item.id).length}`, item.id)
-    );
+    const categories = [];
+    for (const item of loaded.categories) {
+      if (typeof item?.id !== 'string' || !/^[a-z][a-z-]{0,38}$/.test(item.id) ||
+          item.id === 'general' || typeof item.name !== 'string' || !item.name.trim()) continue;
+      const words = cleanWords(item.words);
+      if (words.length) categories.push({ id: item.id, name: item.name, words });
+    }
+    if (!wordsFor({ categories }).length) throw new Error('General needs words');
+    bank = { categories };
     $('category-select').replaceChildren(
       new Option('General — a bit of everything', 'general'),
-      ...options
+      ...categories.map((item) => new Option(`${item.name} · ${item.words.length}`, item.id))
     );
-    rebuildBag();
-    renderHome();
+    applySettings(normalizeSettings(readStored('settings')));
     $('start-round').disabled = false;
     $('open-settings').disabled = false;
     $('deck-button').disabled = false;
@@ -554,6 +604,13 @@ async function loadBank() {
   }
 }
 $('retry-load').addEventListener('click', loadBank);
+// The three presets are fixed game data, not saved user input.
+for (const [id, preset] of Object.entries(PRESETS)) {
+  const label = document.createElement('label');
+  label.innerHTML = `<input type="radio" name="pace" value="${id}">
+    <span><strong>${preset.label}</strong><small>${preset.min}–${preset.max} sec</small></span>`;
+  document.querySelector('.pace-options').append(label);
+}
 showScreen('home');
 renderHome();
 loadBank();

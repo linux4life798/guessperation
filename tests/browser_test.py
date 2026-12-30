@@ -10,9 +10,12 @@ from playwright.sync_api import sync_playwright, expect
 parser = argparse.ArgumentParser()
 parser.add_argument('--url', default='http://127.0.0.1:8765/')
 parser.add_argument('--output', default='evidence')
-parser.add_argument('--chrome', default=shutil.which('google-chrome') or shutil.which('chromium'),
+browsers = ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser')
+parser.add_argument('--chrome', default=next(filter(None, map(shutil.which, browsers)), None),
                     help='Browser executable (default: Chrome, Chromium, or Playwright’s browser)')
 args = parser.parse_args()
+if not args.url.endswith('/') or urlparse(args.url).scheme not in ('http', 'https'):
+    parser.error('Use the game directory URL, including the trailing slash')
 out = Path(args.output).resolve()
 if out.is_relative_to(Path(__file__).resolve().parents[1] / 'site'):
     parser.error('Keep test output outside the deployable site directory')
@@ -62,6 +65,187 @@ def check_actions(page, state, *ids):
     assert not failures, (state, len(failures), failures[:3])
     passed(f'{state} actions fit eight phone viewports without scrolling')
 
+def check_migration(browser):
+    # Start with a same-origin installation of the old game. Reuse an actual deck snapshot.
+    legacy = browser.new_context(service_workers='block')
+    old_page = legacy.new_page()
+    old_page.clock.install()
+    old_page.goto(args.url)
+    old_page.evaluate("""async () => {
+      const bank = await (await fetch('./words.json')).json();
+      const words = bank.categories.find(c => c.id === 'food').words;
+      const deck = {source: words, remaining: ['Waffle', 'Almond'], last: null};
+      localStorage.setItem('pass-it.v1.settings', JSON.stringify({category:'food',sound:false}));
+      localStorage.setItem('pass-it.v1.scores', '[2,3]');
+      localStorage.setItem('pass-it.v1.deck.food', JSON.stringify(deck));
+    }""")
+    old_page.reload()
+    expect(old_page.locator('#deck-name')).to_have_text('Food & Drink')
+    expect(old_page.locator('[data-score="0"]')).to_have_text('2')
+    old_page.once('dialog', lambda dialog: dialog.accept())
+    old_page.locator('#reset-scores').click()
+    assert old_page.evaluate("localStorage.getItem('guessperation.v1.scores')") == '[0,0]'
+    old_page.locator('#undo-home').click()
+    old_page.get_by_role('button', name=re.compile('Team 1.*Add one')).click()
+    old_page.reload()
+    expect(old_page.locator('[data-score="0"]')).to_have_text('3')
+    old_page.locator('#start-round').click()
+    expect(old_page.locator('#word-text')).to_have_text('Almond')
+    assert old_page.evaluate("localStorage.getItem('pass-it.v1.scores')") == '[2,3]'
+    assert old_page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [3,3]
+    assert old_page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.food')).remaining") == ['Waffle']
+    old_page.keyboard.press('Escape')
+    old_page.locator('#end-round').click()
+    old_page.once('dialog', lambda dialog: dialog.accept())
+    old_page.locator('#reset-scores').click()
+    old_page.reload()
+    expect(old_page.locator('#home-scores [data-score]')).to_have_text(['0', '0'])
+    assert old_page.evaluate("localStorage.getItem('pass-it.v1.scores')") == '[2,3]'
+    assert old_page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.food')).remaining") == ['Waffle']
+    old_page.evaluate("localStorage.setItem('guessperation.v1.scores', '[999,0]')")
+    old_page.reload()
+    expect(old_page.get_by_role('button', name=re.compile('Team 1.*Add one'))).to_be_disabled()
+    old_page.locator('#start-round').click()
+    old_page.clock.fast_forward(125000)
+    expect(old_page.locator('#end-screen')).to_be_visible()
+    expect(old_page.locator('#award-one')).to_be_disabled()
+    expect(old_page.locator('#award-two')).to_be_enabled()
+    passed('A full score cannot consume a point or show a false award')
+    legacy.close()
+    passed('Settings, scores and remaining words carry forward without mutating old data')
+
+
+def check_retry(browser):
+    # A clean context isolates failure tests from the successful offline cache.
+    recovery = browser.new_context(service_workers='block')
+    rpage = recovery.new_page()
+    rpage.add_init_script("localStorage.setItem('guessperation.v1.settings', JSON.stringify({category:'food'}))")
+    rpage.route('**/words.json', lambda route: route.abort())
+    rpage.goto(args.url)
+    expect(rpage.locator('#load-error')).to_be_visible()
+    expect(rpage.locator('#start-round')).to_be_disabled()
+    expect(rpage.locator('#retry-load')).to_have_text('Try again')
+    passed('A failed word request offers a clear retry')
+    assert rpage.locator('#open-settings').is_disabled()
+    assert rpage.locator('#deck-button').is_disabled()
+    rpage.unroute('**/words.json')
+    rpage.locator('#retry-load').click()
+    expect(rpage.locator('#start-round')).to_be_enabled()
+    rpage.locator('#open-settings').click()
+    expect(rpage.locator('#category-select')).to_have_value('food')
+    rpage.locator('#setting-countdown').check()
+    rpage.get_by_role('button', name='Save settings').click()
+    expect(rpage.locator('#deck-name')).to_have_text('Food & Drink')
+    passed('Retry after a failed load preserves the saved category')
+    recovery.close()
+
+
+def check_blocked_storage(browser):
+    no_storage = browser.new_context(service_workers='block')
+    no_storage.add_init_script('''Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}});''')
+    npage = no_storage.new_page()
+    npage.clock.install()
+    npage.goto(args.url)
+    expect(npage.locator('#start-round')).to_be_enabled()
+    npage.locator('#start-round').click()
+    expect(npage.locator('#play-screen')).to_be_visible()
+    expect(npage.locator('#save-status')).to_be_visible()
+    npage.clock.fast_forward(450)
+    word = npage.locator('#word-text').inner_text()
+    npage.locator('#skip-word').click(timeout=1000)
+    assert npage.locator('#word-text').inner_text() != word
+    npage.locator('#sound-toggle').press('Enter')
+    npage.clock.fast_forward(1000)
+    for _ in range(19):
+        if npage.locator('#timer-text').inner_text() == 'Hurry!':
+            break
+        npage.clock.fast_forward(5000)
+    expect(npage.locator('#timer-text')).to_have_text('Hurry!')
+    passed('Muted play signals urgency without revealing the countdown')
+    passed('Blocked storage does not hide or block Skip')
+    no_storage.close()
+
+
+def check_invalid_settings(browser):
+    corrupted = browser.new_context(service_workers='block')
+    corrupted.add_init_script('''localStorage.setItem('guessperation.v1.settings', JSON.stringify({pace:{toString:null},category:'missing',teamNames:[{},false]}));''')
+    cpage = corrupted.new_page()
+    cerrors = []
+    cpage.on('pageerror', lambda error: cerrors.append(str(error)))
+    cpage.goto(args.url)
+    expect(cpage.locator('#start-round')).to_be_enabled()
+    expect(cpage.locator('#deck-name')).to_have_text('General')
+    expect(cpage.locator('#pace-summary')).to_have_text('Surprise timer · 45–90 seconds')
+    cpage.locator('#start-round').click()
+    expect(cpage.locator('#play-screen')).to_be_visible()
+    assert not cerrors, cerrors
+    passed('Malformed saved setting objects recover safely to playable defaults')
+    corrupted.close()
+
+
+def check_shared_browser(browser):
+    context = browser.new_context(service_workers='block')
+    a, b = context.new_page(), context.new_page()
+    for tab in (a, b):
+        tab.clock.install()
+        tab.goto(args.url)
+        expect(tab.locator('#start-round')).to_be_enabled()
+    a.locator('.team-one [data-step="1"]').click()
+    b.locator('.team-two [data-step="1"]').click()
+    expect(a.locator('[data-score]')).to_have_text(['1', '1'])
+    expect(a.locator('#undo-home')).to_be_hidden()
+    a.locator('#start-round').press('Enter')
+    b.locator('#start-round').press('Enter')
+    assert a.locator('#word-text').inner_text() != b.locator('#word-text').inner_text()
+    before = a.locator('#word-text').inner_text()
+    b.clock.fast_forward(500)
+    b.locator('#skip-word').press('Enter')
+    expect(a.locator('#word-text')).to_have_text(before)
+    context.close()
+    passed('Sequential tabs keep both points, invalidate stale Undo and leave live cards alone')
+
+
+def check_optional_deck(browser):
+    context = browser.new_context(service_workers='block')
+    page = context.new_page()
+    page.clock.install()
+    catalog = {'version': 1, 'categories': [
+        {'id': 'extra', 'name': 'Extra', 'words': ['Special']},
+        {'id': 'empty', 'name': 'Empty', 'words': []},
+        {'id': 'food', 'name': 'Food', 'words': ['Apple', 'Waffle']},
+    ]}
+    page.route('**/words.json', lambda route: route.fulfill(json=catalog))
+    page.goto(args.url)
+    expect(page.locator('#deck-count')).to_have_text('2 words & phrases')
+    page.locator('#deck-button').press('Enter')
+    expect(page.locator('#category-select option[value=empty]')).to_have_count(0)
+    page.locator('#category-select').select_option('extra')
+    page.keyboard.press('Escape')
+    expect(page.locator('#deck-name')).to_have_text('General')
+    page.locator('#open-settings').press('Enter')
+    page.locator('#category-select').select_option('extra')
+    for field in ('#team-one-name', '#team-two-name'):
+        page.locator(field).fill('Otters')
+    page.get_by_role('button', name='Save settings').press('Enter')
+    page.reload()
+    expect(page.locator('#deck-name')).to_have_text('Extra')
+    page.locator('#start-round').press('Enter')
+    expect(page.locator('#word-text')).to_have_text('Special')
+    page.clock.fast_forward(125000)
+    expect(page.locator('#award-one')).to_contain_text('Team 1: Otters')
+    expect(page.locator('#award-two')).to_contain_text('Team 2: Otters')
+    page.locator('#back-home').press('Enter')
+    page.locator('#open-settings').press('Enter')
+    page.locator('#category-select').select_option('general')
+    page.get_by_role('button', name='Save settings').press('Enter')
+    page.reload()
+    expect(page.locator('#deck-count')).to_have_text('2 words & phrases')
+    page.locator('#start-round').press('Enter')
+    assert page.locator('#word-text').inner_text() in ('Apple', 'Waffle')
+    context.close()
+    passed('Extra decks require Save, empty decks stay hidden and equal names remain distinct')
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=args.chrome, headless=True)
     context = browser.new_context(viewport={'width': 393, 'height': 851}, device_scale_factor=1, is_mobile=True, has_touch=True, reduced_motion='reduce')
@@ -95,7 +279,8 @@ with sync_playwright() as p:
         assert manifest['manifest']['startUrl'] == args.url
         passed('Home-screen manifest identity, start URL and scope match this installation')
         expect(page).to_have_title(re.compile(r'^Guessperation\b'))
-        expect(page.locator('.brand')).to_have_accessible_name('Guessperation home')
+        assert page.locator('.brand').get_attribute('href') is None, 'Logo must not navigate'
+        expect(page.locator('#deck-button')).to_have_accessible_name('Word mix: General. Open settings')
         sound = page.locator('#sound-toggle')
         assert sound.get_attribute('aria-label') == 'Sound', 'Sound control should describe its state'
         expect(sound).to_have_attribute('aria-pressed', 'true')
@@ -148,6 +333,7 @@ with sync_playwright() as p:
             expect(help_dialog).to_be_hidden()
             page.clock.fast_forward(450)
         help_button.press('Enter')
+        expect(help_dialog).to_contain_text('Pick a starter.')
         expect(help_dialog).to_contain_text('All your teammates can guess at once.')
         expect(help_dialog).to_contain_text('Opponents stay quiet.')
         expect(help_dialog).to_contain_text('First correct guess?')
@@ -237,6 +423,21 @@ with sync_playwright() as p:
             if width in [320,844]:
                 page.screenshot(path=str(out / f'playing-{width}x{height}.png'))
         passed('Gameplay fits five portrait/landscape/desktop viewports', layouts=viewport_results)
+        # Exercise a short landscape layout before returning to narrow portrait.
+        page.set_viewport_size({'width': 512, 'height': 300})
+        assert page.evaluate('''() => {
+          const t = document.getElementById('word-text');
+          const old = t.textContent;
+          const long = t.classList.contains('long');
+          t.textContent = 'Ice Cream Sandwich';
+          t.classList.remove('long');
+          const inside = document.querySelector('.word-tap-hint').getBoundingClientRect().bottom
+            <= document.getElementById('word-card').getBoundingClientRect().bottom;
+          t.textContent = old;
+          t.classList.toggle('long', long);
+          return inside;
+        }''')
+        passed('The handoff hint fits a short landscape card')
         # Exercise the longest *real* bank prompts at the narrowest viewport.
         page.set_viewport_size({'width':320,'height':568})
         overflow = page.evaluate('''async () => {
@@ -263,6 +464,7 @@ with sync_playwright() as p:
         expect(page.locator('#last-word-text')).to_have_text(last)
         buzzer_events = page.evaluate("window.__audioEvents.filter(e=>e.type==='sawtooth').length")
         assert buzzer_events == 3, buzzer_events
+        passed('A jump past the deadline generates one three-pulse buzzer')
         assert page.locator('#end-heading').evaluate('e => e === document.activeElement')
         # A second tap on the old card can land on the newly visible controls.
         page.locator('#award-one').tap()
@@ -270,8 +472,15 @@ with sync_playwright() as p:
         page.locator('#back-home').tap()
         assert page.locator('#end-screen').is_visible(), 'Late tap left the result screen'
         assert page.locator('#award-one').is_enabled(), 'Late tap awarded a point'
+        expect(page.locator('#end-heading')).to_be_focused()
+        page.locator('.brand').tap()
+        expect(page.locator('#end-screen')).to_be_visible()
         page.clock.fast_forward(900)
-        passed('Buzzer blocks stray taps and focuses the result before scoring')
+        page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+        page.locator('#award-one').tap()
+        expect(page.locator('#award-one')).to_be_enabled()
+        page.clock.fast_forward(900)
+        passed('Buzzer blocks stray taps on expiry and return before scoring')
         # Include a real long phrase, regardless of which word the shuffle picked.
         last_word = page.locator('#last-word-text')
         last_word.evaluate("el => el.textContent = 'Butterflies In Your Stomach'")
@@ -287,15 +496,16 @@ with sync_playwright() as p:
         passed('The expired word is a recap; the next round starts with a new word')
         expect(page.locator('#back-home')).to_contain_text('scores')
         page.screenshot(path=str(out / 'mobile-buzzer.png'), full_page=True)
-        passed('Deadline expires after suspended-time jump and generates one three-pulse buzzer')
         page.locator('#award-one').tap()
         expect(page.locator('#award-one')).to_be_disabled()
         expect(page.locator('#award-two')).to_be_disabled()
+        expect(page.locator('#undo-award')).to_be_focused()
         assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [1,0]
         page.locator('#award-one').evaluate('(e) => e.click()')
         assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [1,0]
         check_actions(page, 'awarded', 'undo-award', 'next-round', 'back-home')
         page.locator('#undo-award').tap()
+        expect(page.locator('#award-one')).to_be_focused()
         page.locator('#award-two').tap()
         assert page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [0,1]
         passed('Optional point award is single-use and can be undone/reassigned')
@@ -312,6 +522,13 @@ with sync_playwright() as p:
         expect(page.locator('#home-scores')).to_be_in_viewport(ratio=1)
         expect(page.locator('#reset-scores')).to_be_in_viewport(ratio=1)
         expect(page.locator('#home-scores [data-score]')).to_have_text(['0', '1'])
+        expect(page.locator('#undo-home')).to_be_visible()
+        page.locator('#undo-home').press('Enter')
+        expect(page.locator('#home-scores [data-score]')).to_have_text(['0', '0'])
+        expect(page.locator('#home-scores')).to_be_focused()
+        page.locator('.team-two [data-step="1"]').press('Enter')
+        expect(page.locator('#home-scores [data-score]')).to_have_text(['0', '1'])
+        passed('Home Undo can reverse a buzzer award')
         page.clock.fast_forward(450)
         page.locator('#home-scores [data-step="1"]').last.tap()
         expect(page.locator('#home-scores [data-score]')).to_have_text(['0', '2'])
@@ -331,6 +548,7 @@ with sync_playwright() as p:
         page.clock.fast_forward(125000)  # Nothing starts or draws while the recap is showing.
         expect(page.locator('#last-word-text')).to_have_text(caught_word)
         assert remaining_words() == remaining_at_buzz
+        expect(page.locator('#undo-award')).to_be_hidden()
         start_next.tap()
         expect(page.locator('#round-label')).to_have_text('ROUND 3')
         opening_word = page.locator('#word-text').inner_text()
@@ -342,7 +560,6 @@ with sync_playwright() as p:
         assert page.locator('#word-text').inner_text() not in (caught_word, opening_word)
         assert remaining_words() == remaining_at_buzz - 2
         passed('Restart draws exactly one new word; Skip changes it without ending the turn')
-        passed('Home & scores reaches reset; Next round needs no point')
         assert page.locator('#word-text').inner_text() not in seen
         page.keyboard.press('Escape')
         expect(page.locator('#pause-screen')).to_be_visible()
@@ -404,6 +621,7 @@ with sync_playwright() as p:
 
         page.set_viewport_size({'width': 393, 'height': 851})
         page.locator('#deck-button').press('Enter')
+        expect(page.locator('#category-select')).to_be_focused()
         expect(page.locator('#team-two-name')).to_have_value('Team 2')
         expect(page.locator('input[name="pace"][value="classic"]')).to_be_checked()
         passed('Escape drops unfinished names and reopening restores the saved values')
@@ -437,7 +655,7 @@ with sync_playwright() as p:
         expect(page.locator('#home-scores')).to_be_hidden()
         expect(sound).to_have_accessible_name('Sound')
         expect(sound).to_have_attribute('aria-pressed', 'false')
-        expect(page.locator('#pace-summary')).to_have_text('Surprise timer · 30–60 seconds')
+        expect(page.locator('#pace-summary')).to_have_text('Countdown · 30–60 seconds')
         page.locator('#start-round').tap()
         expect(page.locator('#timer-text')).to_have_text(re.compile(r'\d+ sec left'))
         # Skipping late in a round must not buy another 30–60 seconds.
@@ -542,106 +760,29 @@ with sync_playwright() as p:
         assert page.locator('#word-text').inner_text() != first_offline
         passed('Complete offline reload and gameplay from real service-worker cache')
         context.set_offline(False)
+        # Lose one precache entry in this disposable profile only. The worker still exists.
+        assert page.evaluate('''async () => {
+          const scope = (await navigator.serviceWorker.ready).scope;
+          const name = (await caches.keys()).find(k => k.startsWith(`guessperation:${scope}:`));
+          return (await caches.open(name)).delete('./words.json');
+        }''')
+        page.reload()
+        expect(page.locator('#start-round')).to_be_enabled()
+        expect(page.locator('#offline-status')).to_have_text('Online only')
+        passed('An incomplete cache does not promise offline play')
         assert not errors, errors
         foreign = [url for url in requests if urlparse(url).netloc != urlparse(args.url).netloc]
         assert not foreign, foreign
         passed('No uncaught JavaScript errors or third-party requests', request_count=len(requests))
         context.close()
 
-        # Start with a same-origin installation of the old game. Reuse an actual deck snapshot.
-        legacy = browser.new_context(service_workers='block')
-        old_page = legacy.new_page()
-        old_page.clock.install()
-        old_page.goto(args.url)
-        old_page.evaluate("""async () => {
-          const bank = await (await fetch('./words.json')).json();
-          const words = bank.categories.find(c => c.id === 'food').words;
-          const deck = {source: words, remaining: ['Waffle', 'Almond'], last: null};
-          localStorage.setItem('pass-it.v1.settings', JSON.stringify({category:'food',sound:false}));
-          localStorage.setItem('pass-it.v1.scores', '[2,3]');
-          localStorage.setItem('pass-it.v1.deck.food', JSON.stringify(deck));
-        }""")
-        old_page.reload()
-        expect(old_page.locator('#deck-name')).to_have_text('Food & Drink')
-        expect(old_page.locator('[data-score="0"]')).to_have_text('2')
-        old_page.once('dialog', lambda dialog: dialog.accept())
-        old_page.locator('#reset-scores').click()
-        assert old_page.evaluate("localStorage.getItem('guessperation.v1.scores')") == '[0,0]'
-        old_page.locator('#undo-home').click()
-        old_page.get_by_role('button', name=re.compile('Team 1.*Add one')).click()
-        old_page.reload()
-        expect(old_page.locator('[data-score="0"]')).to_have_text('3')
-        old_page.locator('#start-round').click()
-        expect(old_page.locator('#word-text')).to_have_text('Almond')
-        assert old_page.evaluate("localStorage.getItem('pass-it.v1.scores')") == '[2,3]'
-        assert old_page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.scores'))") == [3,3]
-        assert old_page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.food')).remaining") == ['Waffle']
-        old_page.keyboard.press('Escape')
-        old_page.locator('#end-round').click()
-        old_page.once('dialog', lambda dialog: dialog.accept())
-        old_page.locator('#reset-scores').click()
-        old_page.reload()
-        expect(old_page.locator('#home-scores [data-score]')).to_have_text(['0', '0'])
-        assert old_page.evaluate("localStorage.getItem('pass-it.v1.scores')") == '[2,3]'
-        assert old_page.evaluate("JSON.parse(localStorage.getItem('guessperation.v1.deck.food')).remaining") == ['Waffle']
-        old_page.evaluate("localStorage.setItem('guessperation.v1.scores', '[999,0]')")
-        old_page.reload()
-        expect(old_page.get_by_role('button', name=re.compile('Team 1.*Add one'))).to_be_disabled()
-        old_page.locator('#start-round').click()
-        old_page.clock.fast_forward(125000)
-        expect(old_page.locator('#end-screen')).to_be_visible()
-        expect(old_page.locator('#award-one')).to_be_disabled()
-        expect(old_page.locator('#award-two')).to_be_enabled()
-        passed('A full score cannot consume a point or show a false award')
-        legacy.close()
-        passed('Settings, scores and remaining words carry forward without mutating old data')
+        check_migration(browser)
+        check_retry(browser)
+        check_blocked_storage(browser)
+        check_invalid_settings(browser)
+        check_shared_browser(browser)
+        check_optional_deck(browser)
 
-        # A clean context isolates failure tests from the successful offline cache.
-        recovery = browser.new_context(service_workers='block')
-        rpage = recovery.new_page()
-        rpage.add_init_script("localStorage.setItem('guessperation.v1.settings', JSON.stringify({category:'food'}))")
-        rpage.route('**/words.json', lambda route: route.abort())
-        rpage.goto(args.url)
-        expect(rpage.locator('#load-error')).to_be_visible()
-        expect(rpage.locator('#start-round')).to_be_disabled()
-        assert rpage.locator('#open-settings').is_disabled()
-        assert rpage.locator('#deck-button').is_disabled()
-        rpage.unroute('**/words.json')
-        rpage.locator('#retry-load').click()
-        expect(rpage.locator('#start-round')).to_be_enabled()
-        rpage.locator('#open-settings').click()
-        expect(rpage.locator('#category-select')).to_have_value('food')
-        rpage.locator('#setting-countdown').check()
-        rpage.get_by_role('button', name='Save settings').click()
-        expect(rpage.locator('#deck-name')).to_have_text('Food & Drink')
-        passed('A late catalog does not overwrite the saved category')
-        passed('Failed bank load shows useful error and retry recovers')
-        recovery.close()
-
-        no_storage = browser.new_context(service_workers='block')
-        no_storage.add_init_script('''Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}});''')
-        npage = no_storage.new_page()
-        npage.goto(args.url)
-        expect(npage.locator('#start-round')).to_be_enabled()
-        npage.locator('#start-round').click()
-        expect(npage.locator('#play-screen')).to_be_visible()
-        passed('Blocked localStorage does not prevent gameplay')
-        no_storage.close()
-
-        corrupted = browser.new_context(service_workers='block')
-        corrupted.add_init_script('''localStorage.setItem('guessperation.v1.settings', JSON.stringify({pace:{toString:null},category:'missing',teamNames:[{},false]}));''')
-        cpage = corrupted.new_page()
-        cerrors = []
-        cpage.on('pageerror', lambda error: cerrors.append(str(error)))
-        cpage.goto(args.url)
-        expect(cpage.locator('#start-round')).to_be_enabled()
-        expect(cpage.locator('#deck-name')).to_have_text('General')
-        expect(cpage.locator('#pace-summary')).to_have_text('Surprise timer · 45–90 seconds')
-        cpage.locator('#start-round').click()
-        expect(cpage.locator('#play-screen')).to_be_visible()
-        assert not cerrors, cerrors
-        passed('Malformed saved setting objects recover safely to playable defaults')
-        corrupted.close()
         result = {'status':'PASS', 'url':args.url, 'checks':checks, 'errors':errors, 'browser':browser.version}
         (out/'browser-results.json').write_text(json.dumps(result,indent=2)+'\n')
         print(f'PASS {len(checks)} browser checks; Chrome {browser.version}',flush=True)

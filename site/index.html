@@ -23,10 +23,10 @@
   <body>
     <div class="app-shell">
       <header class="topbar">
-        <a href="./" class="brand" aria-label="Guessperation home">
+        <div class="brand">
           <img src="./icon.svg" width="38" height="38" alt="" />
           <span><span class="guess">Guess</span>peration</span>
-        </a>
+        </div>
         <div class="header-actions">
           <button
             id="sound-toggle"
@@ -44,6 +44,7 @@
           </button>
           <button
             id="open-settings"
+            aria-haspopup="dialog"
             disabled
             class="icon-button"
             type="button"
@@ -89,9 +90,9 @@
           </div>
           <div class="start-area">
             <div class="deck-meta">
-              <button type="button" id="deck-button" class="text-button" disabled>
+              <button type="button" id="deck-button" aria-haspopup="dialog" class="text-button" disabled>
                 <span id="deck-name">General</span>
-                <span class="chevron">⌄</span>
+                <span class="chevron" aria-hidden="true">⌄</span>
               </button>
               <span id="deck-count">Loading words…</span>
             </div>
@@ -100,15 +101,14 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
             </button>
             <div class="play-details">
-              <p id="pace-summary" class="microcopy">Surprise timer · 45–90 seconds</p>
+              <p id="pace-summary" class="microcopy"></p>
               <button type="button" id="open-help" class="text-button" aria-haspopup="dialog">
                 How to play
               </button>
             </div>
             <p id="load-error" class="error" role="alert" hidden>
-              Couldn’t load the words. Check your connection and
-              <button id="retry-load" class="text-button" type="button">try again</button>
-              .
+              Couldn’t load the words. Check your connection.
+              <button id="retry-load" class="text-button" type="button">Try again</button>
             </p>
           </div>
           <section class="scoreboard" id="home-scores" tabindex="-1" aria-label="Optional scorekeeping">
@@ -133,6 +133,7 @@
             </div>
           </section>
           <footer class="home-footer">
+            <p id="save-warning" role="status" hidden>Changes are only saved in this tab.</p>
             <span id="offline-status">No accounts. Just play.</span>
           </footer>
         </section>
@@ -140,14 +141,15 @@
         <section id="play-screen" class="screen play-screen" aria-labelledby="word-text" hidden>
           <div class="round-top">
             <span class="eyebrow" id="round-label">ROUND 1</span>
+            <span id="save-status" role="status" hidden>Not saved</span>
             <span class="timer-pill" id="timer-status">
               <span class="live-dot"></span>
               <span id="timer-text">Clock’s ticking</span>
             </span>
           </div>
           <button id="word-card" class="word-card" type="button" aria-label="Next word">
-            <span class="tiny-label" id="play-category">GENERAL</span>
-            <span id="word-text" class="word-text">Ready?</span>
+            <span class="tiny-label" id="play-category" aria-hidden="true">GENERAL</span>
+            <span id="word-text" class="word-text" aria-live="polite" aria-atomic="true">Ready?</span>
             <span class="word-tap-hint">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path
@@ -188,7 +190,7 @@
               Keep going
               <span aria-hidden="true">→</span>
             </button>
-            <button type="button" id="end-round" class="button secondary">End this round</button>
+            <button type="button" id="end-round" class="button secondary">End without scoring</button>
           </div>
         </section>
 
@@ -256,30 +258,8 @@
           </select>
         </label>
         <fieldset class="pace-field">
-          <legend>Surprise timer</legend>
-          <div class="pace-options">
-            <label>
-              <input type="radio" name="pace" value="quick" />
-              <span>
-                <strong>Quick</strong>
-                <small>30–60 sec</small>
-              </span>
-            </label>
-            <label>
-              <input type="radio" name="pace" value="classic" checked />
-              <span>
-                <strong>Classic</strong>
-                <small>45–90 sec</small>
-              </span>
-            </label>
-            <label>
-              <input type="radio" name="pace" value="relaxed" />
-              <span>
-                <strong>Relaxed</strong>
-                <small>75–120 sec</small>
-              </span>
-            </label>
-          </div>
+          <legend>Round length</legend>
+          <div class="pace-options"></div>
           <p class="field-help">A fresh, random length every round.</p>
         </fieldset>
         <label class="toggle-row">
@@ -353,7 +333,7 @@
         </div>
         <button type="button" class="icon-button close-dialog" aria-label="Close help">×</button>
       </div>
-      <p class="setup-intro">Sit within reach. Count off “1, 2, 1, 2…” Those are your teams.</p>
+      <p class="setup-intro">4+ players. Sit within reach and count off “1, 2, 1, 2…” to make two teams.</p>
       <div class="seating">
         <figure>
           <strong>Even group</strong>
@@ -412,7 +392,8 @@
           <div>
             <strong>Give clues to your team.</strong>
             <p>
-              Describe the word without saying it or using “sounds like” clues. All your teammates
+              Pick a starter. Only the clue giver looks. Describe the word without saying it
+              or using “sounds like” clues. All your teammates
               can guess at once. Opponents stay quiet.
             </p>
           </div>
@@ -449,7 +430,7 @@
         </li>
       </ol>
       <p class="help-note">
-        Adjust or reset scores on the home screen. Keep the game open and your volume up to hear
+        With scoring on, adjust or reset scores at home. Keep the game open and your volume up to hear
         the buzzer.
       </p>
       <button type="button" class="button primary close-dialog">Got it</button>
@@ -459,7 +440,6 @@
         No ads, accounts, or analytics.
       </p>
     </dialog>
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <noscript>
       <div class="noscript">Guessperation needs JavaScript to run the game. Enable it, then reload.</div>
     </noscript>

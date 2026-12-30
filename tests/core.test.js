@@ -32,11 +32,20 @@ test('word cleaning deduplicates case and spacing and rejects bad records', () =
   assert.deepEqual(cleanWords(['Apple', ' apple ', '', 3, 'Ice   Cream', 'ice cream', 'x'.repeat(100)]), ['Apple', 'Ice Cream']);
 });
 
-test('General is the full deduplicated bank; category selection is optional', () => {
-  const bank = { categories: [{ id: 'a', words: ['Apple', 'Boat'] }, { id: 'b', words: ['Boat', 'Cake'] }] };
-  assert.deepEqual(wordsFor(bank, 'general'), ['Apple', 'Boat', 'Cake']);
-  assert.deepEqual(wordsFor(bank, 'b'), ['Boat', 'Cake']);
-  assert.deepEqual(wordsFor(bank, 'unknown'), ['Apple', 'Boat', 'Cake']);
+test('General keeps the base mix in catalog order; extra decks require selection', () => {
+  const bank = { categories: [
+    { id: 'food', words: ['Apple', 'Cake'] },
+    { id: 'everyday', words: ['Clock', 'Cake'] },
+  ] };
+  const bag = new WordBag(wordsFor(bank));
+  bag.next();
+  bank.categories.unshift({ id: 'extra', words: ['Comet'] });
+  for (const id of ['general', 'unknown', undefined]) {
+    assert.deepEqual(wordsFor(bank, id), ['Apple', 'Cake', 'Clock']);
+  }
+  assert.deepEqual(wordsFor(bank, 'extra'), ['Comet']);
+  assert.deepEqual(new WordBag(wordsFor(bank), Math.random, bag.snapshot()).snapshot(), bag.snapshot());
+  assert.deepEqual(wordsFor({ categories: [bank.categories[0]] }), []);
 });
 
 test('shuffle bag emits every word once before repeating', () => {
@@ -55,11 +64,19 @@ test('bag survives a round/reload through a validated snapshot', () => {
   assert.equal(new Set([first, next.next(), next.next(), next.next()]).size, 4);
 });
 
-test('corrupt and mismatched snapshots cannot inject prompts', () => {
-  for (const snapshot of [{ remaining: ['<script>'], last: 'A' }, { remaining: ['A', 'A'], last: 'B' }, null]) {
-    const bag = new WordBag(['A', 'B'], () => 0.2, snapshot);
-    assert.ok(['A', 'B'].includes(bag.next()));
+test('a malformed save cannot repeat the last card or introduce unknown words', () => {
+  const source = ['A', 'B'];
+  for (const saved of [
+    { source, remaining: ['Unknown'], last: 'A' },
+    { source, remaining: ['A', 'A'], last: 'B' },
+    { source, remaining: ['B', 'A'], last: 'A' },
+    { source, remaining: ['B'], last: 'Unknown' },
+    { source: ['B', 'A'], remaining: ['A'], last: 'B' },
+  ]) {
+    const bag = new WordBag(source, Math.random, saved);
+    assert.deepEqual(bag.remaining, []);
   }
+  assert.deepEqual(normalizeSettings({ teamNames: 'Cats' }).teamNames, ['Team 1', 'Team 2']);
 });
 
 test('zero and single word edge cases terminate', () => {
@@ -125,4 +142,19 @@ test('abort returns to idle and a new round starts cleanly', () => {
   clock.start(5000);
   assert.equal(clock.state, 'running');
   assert.equal(clock.remaining(), 5000);
+});
+test('pause takes one time sample, never freezing zero between reads', () => {
+  let now = 0;
+  const clock = new RoundClock(() => now++);
+  clock.start(2);
+  clock.pause();
+  assert.equal(clock.state, 'paused');
+  assert.equal(clock.remaining(), 1);
+});
+
+test('avoiding the last word from another mix swaps rather than burns a prompt', () => {
+  const source = ['Apple', 'Banana', 'Carrot'];
+  const bag = new WordBag(source, Math.random, { source, remaining: ['Apple', 'Banana'], last: 'Carrot' });
+  assert.equal(bag.next('Banana'), 'Apple');
+  assert.equal(bag.next(), 'Banana');
 });

@@ -17,7 +17,7 @@ export function normalizeSettings(value) {
     keepAwake: flag('keepAwake', true),
     scoring: flag('scoring', true),
     teamNames: [0, 1].map((i) =>
-      typeof v.teamNames?.[i] === 'string' && v.teamNames[i].trim()
+      Array.isArray(v.teamNames) && typeof v.teamNames[i] === 'string' && v.teamNames[i].trim()
         ? v.teamNames[i].trim().slice(0, 20)
         : `Team ${i + 1}`
     ),
@@ -44,14 +44,17 @@ export function cleanWords(input) {
   });
 }
 
+// New categories are selectable, never silently added to a saved General game.
+const GENERAL = new Set([
+  'everyday', 'food', 'nature', 'places', 'people', 'sports',
+  'actions', 'entertainment', 'expressions', 'personal',
+]);
+
 export function wordsFor(bank, category = 'general') {
   const categories = Array.isArray(bank?.categories) ? bank.categories : [];
-  const selected = categories.find((item) => item.id === category);
-  return cleanWords(
-    category !== 'general' && selected
-      ? selected.words
-      : categories.flatMap((item) => item.words || [])
-  );
+  const selected = category !== 'general' && categories.find((item) => item.id === category);
+  if (selected) return cleanWords(selected.words);
+  return cleanWords(categories.filter((item) => GENERAL.has(item.id)).flatMap((item) => item.words));
 }
 
 export function durationFor(pace, random = Math.random) {
@@ -66,29 +69,36 @@ export class WordBag {
     this.random = random;
     this.remaining = [];
     this.last = null;
+    if (!saved) return;
+    const valid = new Set(this.words);
     // Match the exact source list, not merely its length, before restoring.
     if (
-      saved &&
       JSON.stringify(saved.source) === JSON.stringify(this.words) &&
       Array.isArray(saved.remaining) &&
       new Set(saved.remaining).size === saved.remaining.length &&
-      saved.remaining.every((word) => this.words.includes(word)) &&
-      (saved.last === null || this.words.includes(saved.last))
+      saved.remaining.every((word) => valid.has(word) && word !== saved.last) &&
+      (saved.last === null || valid.has(saved.last))
     ) {
       this.remaining = [...saved.remaining];
       this.last = saved.last;
     }
   }
-  next() {
+  next(avoid = null) {
     if (!this.remaining.length) {
       this.remaining = [...this.words];
       for (let i = this.remaining.length - 1; i > 0; i--) {
         const j = Math.floor(this.random() * (i + 1));
         [this.remaining[i], this.remaining[j]] = [this.remaining[j], this.remaining[i]];
       }
-      const end = this.remaining.length - 1;
-      if (end > 0 && this.remaining[end] === this.last) {
-        [this.remaining[0], this.remaining[end]] = [this.remaining[end], this.remaining[0]];
+    }
+    // Changing mixes can put the previous prompt on top. Swap, never discard.
+    const end = this.remaining.length - 1;
+    if (end > 0 && (this.remaining[end] === this.last || this.remaining[end] === avoid)) {
+      const index = this.remaining.findIndex((word) => word !== this.last && word !== avoid);
+      // At a two-card refill the deck boundary takes priority over a different mix.
+      const other = index < 0 ? this.remaining.indexOf(avoid) : index;
+      if (other >= 0) {
+        [this.remaining[other], this.remaining[end]] = [this.remaining[end], this.remaining[other]];
       }
     }
     this.last = this.remaining.pop();
@@ -106,7 +116,6 @@ export class RoundClock {
   }
   start(duration) {
     if (!Number.isFinite(duration) || duration <= 0) throw new Error('Invalid round duration');
-    this.duration = duration;
     this.deadline = this.now() + duration;
     this.state = 'running';
   }
@@ -119,9 +128,9 @@ export class RoundClock {
     return this.state;
   }
   pause() {
-    if (this.tick() !== 'running') return;
+    if (this.state !== 'running') return;
     this.savedRemaining = this.remaining();
-    this.state = 'paused';
+    this.state = this.savedRemaining > 0 ? 'paused' : 'ended';
   }
   resume() {
     if (this.state !== 'paused') return;
@@ -131,7 +140,6 @@ export class RoundClock {
   stop() {
     this.state = 'idle';
     this.deadline = 0;
-    this.duration = 0;
     this.savedRemaining = 0;
   }
 }

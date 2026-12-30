@@ -4,33 +4,60 @@ import fs from 'node:fs';
 import { cleanWords, wordsFor, WordBag } from '../site/core.js';
 const bank = JSON.parse(fs.readFileSync(new URL('../site/words.json', import.meta.url), 'utf8'));
 
-test('bank has at least 1,200 unique, compact, categorized original prompts', () => {
+// Independent expectation: a data-only addition must not expand the default game.
+const base = [
+  'everyday', 'food', 'nature', 'places', 'people', 'sports',
+  'actions', 'entertainment', 'expressions', 'personal',
+];
+const fold = (s) => s.normalize('NFKC').toLowerCase();
+
+test('all categories have stable, playable IDs and distinct names', () => {
+  assert.deepEqual(Object.keys(bank).sort(), ['categories', 'version']);
   assert.equal(bank.version, 1);
-  assert.ok(bank.categories.length >= 8);
-  const ids = bank.categories.map(category => category.id);
-  assert.equal(new Set(ids).size, ids.length);
-  const all = bank.categories.flatMap(category => category.words);
-  assert.ok(all.length >= 1200, `Only ${all.length} words`);
-  assert.equal(cleanWords(all).length, all.length, 'No duplicates across categories');
-  const normalized = all.map(word => word.toLowerCase().replace(/[^a-z0-9]/g, ''));
-  assert.equal(new Set(normalized).size, all.length, 'No punctuation-only duplicates');
+  const ids = new Set(['general']);
+  const names = new Set(['general']);
+  for (const { id, name, words, ...other } of bank.categories) {
+    assert.deepEqual(other, {});
+    assert.equal(typeof id, 'string');
+    assert.match(id, /^[a-z][a-z-]{0,38}$/);
+    assert.ok(!ids.has(id), id);
+    ids.add(id);
+    assert.ok(typeof name === 'string' && name && name === name.trim());
+    assert.ok(!names.has(fold(name)), name);
+    names.add(fold(name));
+    assert.ok(Array.isArray(words) && words.length >= 30, id);
+    assert.deepEqual(words.map(fold), words.map(fold).sort(), id);
+    assert.deepEqual(wordsFor(bank, id), words);
+  }
+  for (const id of base) assert.ok(ids.has(id), `Missing base category: ${id}`);
+});
+
+test('prompts are short, title-cased and unique across the entire catalog', () => {
+  const all = bank.categories.flatMap((category) => category.words);
+  const keys = new Set();
   for (const word of all) {
     assert.equal(typeof word, 'string');
-    assert.equal(word.trim(), word);
     assert.ok(word.length <= 32 && word.length > 1, word);
-    assert.ok(word.split(/\s+/).length <= 4, word);
-    assert.ok(!/[<>\u0000-\u001f]/.test(word), word);
+    assert.equal(word.trim().split(/\s+/).join(' '), word);
+    assert.ok(word.split(' ').length <= 4, word);
+    assert.doesNotMatch(word, /[<>\p{C}]/u);
+    for (const part of word.replaceAll(',', '').split(/[ -]/)) {
+      if (word !== 'USB Drive') assert.match(part, /^\p{Lu}\p{Ll}*$/u, word);
+    }
+    const key = fold(word).replace(/[^\p{L}\p{N}]/gu, '');
+    assert.ok(key && !keys.has(key), word);
+    keys.add(key);
   }
-  assert.deepEqual(wordsFor(bank), all);
-  console.log(`Validated ${all.length} prompts across ${bank.categories.length} categories`);
+  assert.deepEqual(cleanWords(all), all);
+  const general = bank.categories.filter((c) => base.includes(c.id)).flatMap((c) => c.words);
+  assert.ok(general.length >= 1200);
+  assert.deepEqual(wordsFor(bank), general);
+  console.log(`${general.length} General; ${all.length} overall; ${bank.categories.length} categories`);
 });
 
 test('every category can be played through once without repeats', () => {
-  for (const category of bank.categories) {
-    assert.match(category.id, /^[a-z][a-z-]*$/);
-    assert.ok(category.words.length >= 30, category.id);
-    const bag = new WordBag(category.words);
-    const played = Array.from({ length: category.words.length }, () => bag.next());
-    assert.equal(new Set(played).size, category.words.length, category.id);
+  for (const { id, words } of bank.categories) {
+    const bag = new WordBag(words);
+    assert.deepEqual(new Set(words.map(() => bag.next())), new Set(words), id);
   }
 });

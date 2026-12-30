@@ -1,7 +1,7 @@
 // Scope all caches and requests to this installation, even on a shared host.
 const PREFIX = `guessperation:${self.registration.scope}:`;
 const OLD_PREFIX = `pass-it:${self.registration.scope}:`;
-const CACHE = `${PREFIX}v10`;
+const CACHE = `${PREFIX}v11-c4cd78d58746`;
 // Cache the canonical directory URL. Some mounted static servers redirect
 // explicit index.html requests outside the app's subdirectory.
 const ASSETS = [
@@ -35,6 +35,15 @@ self.addEventListener('activate', (event) => {
       await self.clients.claim();
     })()
   );
+});
+// An active registration alone does not guarantee that every file survived.
+self.addEventListener('message', (event) => {
+  if (event.data !== 'check-offline' || !event.ports[0]) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const files = await Promise.all(ASSETS.map((path) => cache.match(path)));
+    event.ports[0].postMessage(files.every(Boolean));
+  })());
 });
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;

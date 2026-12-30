@@ -81,15 +81,19 @@ p {
 }
 
 .app-shell {
+  --bar: 96px;
+  --top-gap: 0px;
+  --header-height: max(var(--bar), calc(44px + env(safe-area-inset-top)));
+  --screen-height: calc(100svh - var(--top-gap) - var(--header-height));
   max-width: 540px;
   margin: auto;
-  padding: 0 25px;
+  padding: var(--top-gap) 25px 0;
   padding-left: max(25px, env(safe-area-inset-left));
   padding-right: max(25px, env(safe-area-inset-right));
   min-height: 100svh;
 }
 .topbar {
-  height: 96px;
+  height: var(--header-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -443,7 +447,7 @@ body[data-state='paused'] .app-shell {
   max-width: 760px;
 }
 .play-screen {
-  height: calc(100svh - 96px - env(safe-area-inset-bottom));
+  height: calc(var(--screen-height) - env(safe-area-inset-bottom));
   min-height: 390px;
   display: flex;
   flex-direction: column;
@@ -554,7 +558,7 @@ body[data-state='paused'] .app-shell {
 }
 .centered-screen {
   text-align: center;
-  min-height: calc(100svh - 96px);
+  min-height: var(--screen-height);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -604,7 +608,7 @@ body[data-state='paused'] .app-shell {
 .end-screen {
   display: grid;
   align-content: center;
-  min-height: calc(100svh - 96px);
+  min-height: var(--screen-height);
   text-align: center;
   padding: 14px 0 max(25px, env(safe-area-inset-bottom));
 }
@@ -1103,20 +1107,20 @@ dialog::backdrop {
     align-self: end;
   }
 }
-.toast {
-  position: fixed;
-  z-index: 10;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: max(25px, env(safe-area-inset-bottom));
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 12px;
-  padding: 14px 22px;
-  border-radius: 30px;
-  box-shadow: 0 4px 30px #0004;
-  max-width: 90%;
-  text-align: center;
+#save-status, #save-warning {
+  color: var(--coral);
+  font-size: 11px;
+}
+.timer-pill.countdown {
+  font-size: 15px;
+  color: var(--paper);
+}
+.timer-pill.urgent {
+  border-color: var(--coral);
+}
+.icon-button:disabled,
+#deck-button:disabled {
+  opacity: 0.5;
 }
 .error {
   font-size: 12px;
@@ -1162,22 +1166,16 @@ body:has(dialog[open]) {
 
 @media (min-width: 650px) {
   .app-shell {
-    padding-top: 14px;
-  }
-  .topbar {
-    height: 90px;
+    --top-gap: 14px;
+    --bar: 90px;
   }
   .home-footer {
     margin-top: 22px;
-  }
-  .play-screen {
-    height: calc(100svh - 104px - env(safe-area-inset-bottom));
   }
   .word-card {
     padding: 35px;
   }
   .end-screen {
-    min-height: calc(100svh - 104px);
     padding-top: 28px;
   }
 }
@@ -1186,9 +1184,7 @@ body:has(dialog[open]) {
   .app-shell {
     padding-left: 18px;
     padding-right: 18px;
-  }
-  .topbar {
-    height: 82px;
+    --bar: 82px;
   }
   .sample-stage {
     margin-top: 23px;
@@ -1200,9 +1196,6 @@ body:has(dialog[open]) {
   .header-actions {
     gap: 6px;
   }
-  .play-screen {
-    height: calc(100svh - 82px - env(safe-area-inset-bottom));
-  }
   .word-card {
     padding: 24px 14px;
   }
@@ -1213,8 +1206,8 @@ body:has(dialog[open]) {
 
 /* Keep the score controls in reach without shrinking the tap targets. */
 @media (max-width: 549px) and (max-height: 720px) {
-  body[data-state='idle'] .topbar {
-    height: 65px;
+  body[data-state='idle'] .app-shell {
+    --bar: 65px;
   }
   .intro {
     padding-top: 0;
@@ -1234,10 +1227,8 @@ body:has(dialog[open]) {
 @media (min-width: 550px) and (max-height: 660px) {
   body[data-state='idle'] .app-shell {
     max-width: 840px;
-    padding-top: 0;
-  }
-  body[data-state='idle'] .topbar {
-    height: 64px;
+    --top-gap: 0px;
+    --bar: 64px;
   }
   .home-screen {
     display: grid;
@@ -1269,14 +1260,11 @@ body:has(dialog[open]) {
   body[data-state='running'] .app-shell {
     max-width: 1100px;
   }
-  .topbar {
-    height: 65px;
-  }
   .app-shell {
-    padding-top: 0;
+    --bar: 65px;
+    --top-gap: 0px;
   }
   .play-screen {
-    height: calc(100svh - 65px - env(safe-area-inset-bottom));
     min-height: 220px;
   }
   .round-top {
@@ -1316,7 +1304,6 @@ body:has(dialog[open]) {
     padding-bottom: 9px;
   }
   .centered-screen {
-    min-height: calc(100svh - 65px);
     padding-bottom: 20px;
   }
   .pause-symbol {
@@ -1338,13 +1325,10 @@ body:has(dialog[open]) {
 /* Make room for the last word and the actions before any scrolling. */
 @media (max-height: 840px) {
   body[data-state='ended'] .app-shell {
-    padding-top: 0;
-  }
-  body[data-state='ended'] .topbar {
-    height: 65px;
+    --top-gap: 0px;
+    --bar: 65px;
   }
   .end-screen {
-    min-height: calc(100svh - 65px);
     padding: 6px 0 max(10px, env(safe-area-inset-bottom));
   }
   .restart-hint {
@@ -1395,7 +1379,7 @@ body:has(dialog[open]) {
     font-size: 21px;
   }
 }
-@media (min-width: 550px) and (max-height: 550px) {
+@media (min-width: 480px) and (max-height: 550px) {
   body[data-state='ended'] .app-shell {
     max-width: 900px;
   }
@@ -1418,6 +1402,33 @@ body:has(dialog[open]) {
   }
 }
 
+@media (orientation: landscape) and (max-height: 320px) {
+  .word-card {
+    padding: 8px 16px;
+  }
+  .word-text {
+    font-size: 38px;
+  }
+  .word-text.long {
+    font-size: 32px;
+  }
+}
+@media (forced-colors: active) {
+  .toggle {
+    appearance: auto;
+    width: 24px;
+    height: 24px;
+  }
+  .toggle::before {
+    display: none;
+  }
+  .pace-options input:checked + span strong::before {
+    content: '✓ ';
+  }
+  .seating .direction, .seating .route {
+    stroke: CanvasText;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

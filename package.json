@@ -2,6 +2,8 @@
   "name": "guessperation",
   "version": "1.0.0",
   "private": true,
+  "license": "Apache-2.0",
+  "homepage": "https://guessperation.hesling.com/",
   "type": "module",
   "description": "The faster it ticks, the worse the clues get. A pass-the-phone party game where a waffle becomes “a pancake with abs.”",
   "scripts": {
