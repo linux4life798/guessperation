@@ -4,11 +4,19 @@
 
 You see **Waffle**. You say **“A pancake with abs!”** Your friends guess it. You pass the phone before it buzzes.
 
+[**Play Guessperation**](https://guessperation.hesling.com/)
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="32%" alt="Home screen with a Waffle example, the General deck and the Play button">
+  <img src="docs/screenshots/gameplay.png" width="32%" alt="Gameplay showing the word Banana with Skip and Pause controls">
+  <img src="docs/screenshots/buzzer.png" width="32%" alt="Buzzer screen showing Banana, optional team scoring and Start next round">
+</p>
+
 Guessperation is a pass-the-phone party game built with HTML, CSS and JavaScript. No build step, backend, accounts, ads, analytics or runtime dependencies.
 
 ## Play
 
-[Open Guessperation](https://linux4life798.github.io/guessperation/) and tap **How to play** for seating diagrams, or **Play** to start with the General deck.
+Tap **How to play** for seating diagrams, or **Play** to start with the General deck.
 
 1. Sit within reach and count off 1, 2, 1, 2 to make two teams. **Even group:** sit in a circle and pass clockwise. **Odd group:** form a U, leaving a gap between the two Team 1 players at the ends. Pass along the U and reverse at each end.
 2. Give clues without saying the word or using “sounds like” clues. All your teammates can guess at once. Opponents stay quiet.
